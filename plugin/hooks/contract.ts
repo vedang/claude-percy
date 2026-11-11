@@ -1,6 +1,6 @@
 // Narrow integration contract from the public declarations recorded in
 // docs/research/verification.md. These are NOT installed-build declarations.
-interface Message {
+export interface Message {
   role: "user" | "assistant";
   text: string;
   toolUses: {

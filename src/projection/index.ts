@@ -134,5 +134,7 @@ export function rangeErrors(
   const singleCycle = uses.length === 1 && span.length === 2;
   if (size > older / 2 && from !== to && !singleCycle)
     errors.push("range_too_large");
+  if (Math.ceil(size / 4) > 20000 && from !== to && !singleCycle)
+    errors.push("collapse_over_20000_tokens");
   return errors;
 }

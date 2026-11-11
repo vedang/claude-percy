@@ -28,7 +28,7 @@ afterEach(() => {
   });
 });
 
-async function harness() {
+async function harness(planRange = true) {
   mkdirSync(".cache/tests", { recursive: true });
   const root = mkdtempSync(resolve(".cache/tests/adapter-"));
   roots.push(root);
@@ -156,6 +156,7 @@ async function harness() {
     ),
   );
   const id = index.rows[0].id;
+  if (!planRange) return { dispatch, state, id, root };
   const plan = JSON.parse(
     String(
       (
@@ -173,6 +174,96 @@ async function harness() {
   expect(state.compactCalls).toBe(0);
   return { dispatch, state, id, root };
 }
+
+test("trim batches rebuild only result rows while retaining fresh call and tail handles", async () => {
+  const { dispatch, state } = await harness(false);
+  const cycles: Message[] = [];
+  for (let i = 0; i < 2; i++) {
+    const uses = [0, 1].map((j) => ({
+      tool_use_id: `batch-${i}-${j}`,
+      tool: "Bash",
+      input: { command: `inspect-${j}` },
+    }));
+    cycles.push(
+      {
+        role: "assistant",
+        text: "Completed inspection",
+        toolUses: uses,
+        handle: `call-${i}`,
+      },
+      {
+        role: "user",
+        text: "",
+        toolUses: [],
+        toolResults: uses.map((u) => ({
+          tool_use_id: u.tool_use_id,
+          text: "completed output ".repeat(200),
+          isError: i === 1,
+        })),
+        handle: `result-${i}`,
+      },
+    );
+  }
+  for (const [i, m] of cycles.entries())
+    await dispatch("session.append", {
+      uuid: `cycle-${i}`,
+      door: m.role === "user" ? "tool-result" : "response",
+      message: {
+        type: m.role,
+        role: m.role,
+        content: [
+          ...(m.text ? [{ type: "text", text: m.text }] : []),
+          ...m.toolUses.map((u) => ({
+            type: "tool_use",
+            id: u.tool_use_id,
+            name: u.tool,
+            input: u.input,
+          })),
+          ...(m.toolResults ?? []).map((r) => ({
+            type: "tool_result",
+            tool_use_id: r.tool_use_id,
+            content: r.text,
+            is_error: r.isError,
+          })),
+        ],
+      },
+    });
+  state.messages = [...cycles, ...state.messages];
+  const before = structuredClone(state.messages);
+  const index = JSON.parse(
+    String(
+      (await dispatch("tool.call", { tool: "mcp__percy__percy_index" })).result,
+    ),
+  );
+  const planned = JSON.parse(
+    String(
+      (
+        await dispatch("tool.call", {
+          tool: "mcp__percy__percy_plan",
+          digest: index.digest,
+          trim: [index.rows[1].id, index.rows[3].id],
+        })
+      ).result,
+    ),
+  );
+  expect(planned.ok).toBe(true);
+  await dispatch("command.run", { command: "percy-apply", args: "" });
+  await dispatch("turn.complete", { turnId: "trim-batch" });
+  expect(state.nativeCalls).toBe(0);
+  expect(state.messages).toHaveLength(7);
+  for (const i of [0, 2, 4, 5, 6]) expect(state.messages[i]).toEqual(before[i]);
+  for (const i of [1, 3]) {
+    expect(state.messages[i].handle).toBeUndefined();
+    expect(state.messages[i].toolResults?.map((r) => r.tool_use_id)).toEqual(
+      cycles[i].toolResults?.map((r) => r.tool_use_id),
+    );
+    expect(
+      state.messages[i].toolResults?.every((r) =>
+        r.text.includes("percy_recall"),
+      ),
+    ).toBe(true);
+  }
+});
 
 test("production adapter plans without compaction, then applies once at the next turn boundary and recalls from the real helper", async () => {
   const { dispatch, state, id } = await harness();

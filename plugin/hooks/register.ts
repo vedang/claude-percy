@@ -1,10 +1,11 @@
-import type { Host, On } from "./contract.ts";
+import type { Host, Message, On } from "./contract.ts";
 
 interface Reply {
   ok: boolean;
   code?: string;
   outcome?: string;
   replacement?: { from: number; to: number; text: string };
+  trims?: { ordinal: number; message: Message }[];
 }
 
 interface Scope {
@@ -154,7 +155,7 @@ export function register(on: On): void {
     await $.tool.register({
       name: "percy_plan",
       description:
-        "Propose ONE completed old text-only range with a shorter factual note. Use the index digest and from/to IDs. Keep decisions, constraints and next steps. This only prepares a plan; ask the user to run /percy-apply between turns. Never claim it already compacted.",
+        "Propose ONE completed old text-only range with a shorter factual note, OR a batch of up to 16 trim result-row IDs from the index. Trims preserve calls and result IDs; each must save at least 1,000 estimated tokens. Never mix trim with from/to/note. Use the index digest. Keep decisions, constraints and next steps. This only prepares a plan; ask the user to run /percy-apply between turns. Never claim it already compacted.",
       inputSchema: {
         type: "object",
         properties: {
@@ -162,8 +163,14 @@ export function register(on: On): void {
           from: { type: "string" },
           to: { type: "string" },
           note: { type: "string", maxLength: 4000 },
+          trim: {
+            type: "array",
+            items: { type: "string" },
+            minItems: 1,
+            maxItems: 16,
+          },
         },
-        required: ["digest", "from", "to", "note"],
+        required: ["digest"],
       },
     });
     await $.tool.register({
@@ -267,6 +274,7 @@ export function register(on: On): void {
             from: e.from,
             to: e.to,
             note: e.note,
+            trim: e.trim,
           },
         );
       }
@@ -365,12 +373,38 @@ export function register(on: On): void {
       await warn($);
       return next(e);
     }
-    if (!reply.ok || !reply.replacement) {
+    if (!reply.ok || (!reply.replacement && !reply.trims)) {
       state.outcome = `Percy ${reply.code ?? "invalid_plan"}; delegated to native compaction.`;
       if (reply.code !== "no_plan") await warn($);
       return next(e);
     }
-    const { from, to, text } = reply.replacement;
+    if (reply.trims) {
+      const ordinals = reply.trims.map((trim) => trim.ordinal);
+      if (
+        !ordinals.length ||
+        ordinals.length > 16 ||
+        new Set(ordinals).size !== ordinals.length ||
+        ordinals.some(
+          (i) => !Number.isSafeInteger(i) || i < 0 || i >= e.messages.length,
+        ) ||
+        e.messages.some((m, i) => !ordinals.includes(i) && !m.handle)
+      ) {
+        state.outcome =
+          "Percy invalid trim or missing retained handles; delegated to native compaction.";
+        return next(e);
+      }
+      state.outcome =
+        "Percy trims prepared; host installation is unconfirmed. Originals remain available through percy_recall.";
+      return {
+        messages: e.messages.map(
+          (m, i) =>
+            reply.trims?.find((trim) => trim.ordinal === i)?.message ?? m,
+        ),
+      };
+    }
+    const { from, to, text } = reply.replacement as NonNullable<
+      Reply["replacement"]
+    >;
     if (
       !Number.isSafeInteger(from) ||
       !Number.isSafeInteger(to) ||

@@ -91,6 +91,129 @@ function harness() {
   }
   return { root, scope, call, crash, plan, messages, old };
 }
+function captureProjection(h: ReturnType<typeof harness>, messages: object[]) {
+  messages.forEach((value, i) => {
+    const m = value as import("../src/projection/index.ts").Message;
+    h.call("capture", {
+      uuid: `trim-${i}`,
+      door: m.role === "user" ? "tool-result" : "response",
+      message: {
+        type: m.role,
+        role: m.role,
+        content: [
+          ...(m.text ? [{ type: "text", text: m.text }] : []),
+          ...m.toolUses.map((u) => ({
+            type: "tool_use",
+            id: u.tool_use_id,
+            name: u.tool,
+            input: u.input,
+          })),
+          ...(m.toolResults ?? []).map((r) => ({
+            type: "tool_result",
+            tool_use_id: r.tool_use_id,
+            content: r.text,
+            is_error: r.isError,
+          })),
+        ],
+      },
+    });
+  });
+}
+
+function trimCycle(text = "Exact output café\\n".repeat(300)) {
+  return [
+    {
+      role: "assistant" as const,
+      text: "",
+      toolUses: [
+        { tool_use_id: "log", tool: "Bash", input: { command: "inspect" } },
+      ],
+    },
+    {
+      role: "user" as const,
+      text: "",
+      toolUses: [],
+      toolResults: [{ tool_use_id: "log", text, isError: true }],
+    },
+  ];
+}
+
+test("trim batches preserve completed protocol blocks and archive exact output before preparation", () => {
+  const h = harness();
+  const cycle = trimCycle();
+  captureProjection(h, cycle);
+  const messages = [...cycle, ...h.messages];
+  const index = h.call("index", { messages });
+  const id = index.rows[1].id;
+  expect(index.rows[1].trimReasons).toEqual([]);
+  expect(
+    h.call("plan", { messages, digest: index.digest, trim: [id] }).ok,
+  ).toBe(true);
+  const prepared = h.call("apply", { messages });
+  expect(prepared.ok).toBe(true);
+  expect(prepared.trims).toHaveLength(1);
+  expect(prepared.trims[0].ordinal).toBe(1);
+  expect(prepared.trims[0].message.toolResults).toEqual([
+    { tool_use_id: "log", isError: true, text: expect.stringContaining(id) },
+  ]);
+  expect(prepared.trims[0].message.role).toBe("user");
+  expect(h.call("read", { id }).text).toBe(
+    `\n[result log]\n${cycle[1].toolResults?.[0].text}`,
+  );
+  const installed = [...messages];
+  installed[1] = prepared.trims[0].message;
+  expect(h.call("reconcile", { messages: installed }).ok).toBe(true);
+  expect(h.call("status").lastOutcome.outcome).toBe("installed");
+  expect(h.call("apply", { messages: installed }).code).toBe("no_plan");
+});
+
+test.each(["orphan", "duplicate", "recent", "mixed", "small", "unobserved"])(
+  "trim rejects %s output with actionable guidance",
+  (kind) => {
+    const h = harness();
+    const cycle = trimCycle(kind === "small" ? "tiny output" : undefined);
+    if (kind === "orphan") cycle[0].toolUses = [];
+    if (kind === "mixed") cycle[1].text = "Human correction";
+    if (kind !== "unobserved") captureProjection(h, cycle);
+    const messages =
+      kind === "recent" ? [...h.messages, ...cycle] : [...cycle, ...h.messages];
+    if (kind === "duplicate")
+      messages.push({ ...cycle[0], text: "duplicate call id" });
+    const index = h.call("index", { messages });
+    const id = index.rows[kind === "recent" ? 4 : 1].id ?? "unobserved";
+    const reply = h.call("plan", {
+      messages,
+      digest: index.digest,
+      trim: [id],
+    });
+    expect(reply.ok).toBe(false);
+    expect(reply.code).toBe("invalid_plan");
+    expect(reply.guidance).toContain("Nothing changed");
+    expect(h.call("status").pendingPlan).toBeNull();
+  },
+);
+
+test("collapse linter caps multi-row work at 20k estimated tokens and explains how to repair", () => {
+  const h = harness();
+  const rows = [0, 1, 2, 3].map((i) => ({
+    role: "assistant" as const,
+    text: `${i}:` + "e".repeat(45000),
+    toolUses: [],
+  }));
+  captureProjection(h, rows);
+  const messages = [...rows, ...h.messages];
+  const index = h.call("index", { messages });
+  const reply = h.call("plan", {
+    messages,
+    digest: index.digest,
+    from: index.rows[0].id,
+    to: index.rows[1].id,
+    note: "Completed.",
+  });
+  expect(reply.errors).toContain("collapse_over_20000_tokens");
+  expect(reply.guidance).toContain("smaller");
+});
+
 afterEach(() => {
   for (const root of roots.splice(0))
     rmSync(root, { recursive: true, force: true });

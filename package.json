@@ -1,7 +1,7 @@
 {
   "name": "claude-percy",
   "version": "0.1",
-  "description": "Claude Code selective compaction mod: research and tooling scaffold",
+  "description": "Manual selective text-range compaction with durable local recall for Claude Code",
   "type": "module",
   "packageManager": "pnpm@12.4.1",
   "private": true,

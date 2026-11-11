@@ -110,11 +110,14 @@ export function register(on: On): void {
     const stored = await next(e);
     if (!e.agentId && enabled) {
       try {
-        await helper($, "capture", {
-          uuid: e.uuid,
+        const actual = stored as { uuid?: string; message?: object };
+        if (!actual?.uuid || !actual.message) throw new Error("unobserved_row");
+        const captured = await helper($, "capture", {
+          uuid: actual.uuid,
           door: e.door,
-          message: e.message,
+          message: actual.message,
         });
+        if (!captured.ok) throw new Error("capture_failed");
       } catch {
         enabled = false;
         await warn($);

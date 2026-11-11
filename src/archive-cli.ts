@@ -2,6 +2,7 @@ import { execute } from "./archive/manual.ts";
 
 try {
   let input = "";
+  process.stdin.setEncoding("utf8");
   for await (const chunk of process.stdin) {
     input += chunk;
     if (Buffer.byteLength(input) > 4 * 1024 * 1024)

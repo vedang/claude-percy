@@ -123,14 +123,16 @@ export function rangeErrors(
     results.some((id) => !uses.includes(id))
   )
     errors.push("split_tool_cycle");
-  if (!note.trim() || note.length + 240 >= stable(span.map(canonical)).length)
-    errors.push("note_not_shorter");
+  if (typeof note !== "string" || !note.trim() || note.length > 4000)
+    errors.push("invalid_note");
   // One collapse cannot erase most older history in a single proposal.
   const size = span.reduce((n, m) => n + stable(canonical(m)).length, 0);
   const older = messages
     .slice(0, boundary)
+    .filter((_, i) => eligible[i])
     .reduce((n, m) => n + stable(canonical(m)).length, 0);
-  if (size > older / 2 && from !== to && uses.length === 0)
+  const singleCycle = uses.length === 1 && span.length === 2;
+  if (size > older / 2 && from !== to && !singleCycle)
     errors.push("range_too_large");
   return errors;
 }

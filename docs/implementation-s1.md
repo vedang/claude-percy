@@ -8,7 +8,9 @@ The helper uses schema 1 JSON over stdin. It derives its private archive scope f
 
 Source files have content hashes and scoped IDs. Each helper write flushes a private temporary file, renames it on the same filesystem, then flushes the directory. A preparation receipt is written before a replacement is returned. A receipt says **prepared**, never **applied**: only a later host observation can prove installation. That reconciliation, writer locks, lifecycle scope changes, retention and purge belong to S2. Do not install S1 as a production safety boundary.
 
-Only observed, supported text and text-only tool cycles are eligible. The observer never rewrites an incoming row. Unobserved rows and ambiguous duplicate mappings are ineligible. User text and previous Percy notes are protected. The recent tail uses a labeled character estimate: about 20,000 tokens, or one quarter of a smaller observed window. This is not a provider token measurement. One plan selects one whole range, not arbitrary tool-output trims.
+Only observed, supported text and text-only tool cycles are eligible. The observer never rewrites an incoming row. Unobserved rows and ambiguous duplicate mappings are ineligible. User text and previous Percy notes are protected. The recent tail uses a labeled character estimate: about 20,000 tokens, or one quarter of a smaller observed window. This is not a provider token measurement. One plan selects one whole range, not arbitrary tool-output trims. It selects at most 16 source rows. A multi-row range covers at most half the eligible older text, except for one complete tool cycle. The full replacement note, including its recall IDs, must shorten the source estimate.
+
+The helper uses streaming UTF-8 decoding so byte chunks cannot split and corrupt a character. Recall pages budget JSON-escaped bytes, not only raw characters. Index and search previews use smaller fixed pages to stay below the helper output limit. Unsupported rows keep only a fingerprint of their visible shape. A matching text-only row then becomes ambiguous and ineligible. Hidden reasoning never enters a source record or recall output.
 
 ### Digest and planning-tool suffix
 

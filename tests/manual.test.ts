@@ -64,11 +64,126 @@ afterEach(() => {
 });
 
 describe("manual archive-to-projection round trip", () => {
+  test("recall pages round-trip escaped Unicode and control characters within the JSON byte limit", () => {
+    const h = harness();
+    const text =
+      "\u0001".repeat(3000) + "🧭".repeat(25000) + '\\"🧭\n'.repeat(1800);
+    const captured = h.call("capture", {
+      uuid: "escaped",
+      door: "response",
+      message: {
+        type: "assistant",
+        role: "assistant",
+        content: [{ type: "text", text }],
+      },
+    });
+    let cursor: number | null = 0;
+    let recovered = "";
+    do {
+      const reply = h.call("read", { id: captured.id, cursor });
+      expect(reply.ok).toBe(true);
+      expect(Buffer.byteLength(JSON.stringify(reply))).toBeLessThanOrEqual(
+        12000,
+      );
+      expect(reply.text.split("\n").length).toBeLessThanOrEqual(101);
+      recovered += reply.text;
+      cursor = reply.cursor;
+    } while (cursor !== null);
+    expect(recovered).toBe(text);
+  });
+
+  test("index and search pages stay bounded even when previews need JSON escaping", () => {
+    const h = harness();
+    const rows = Array.from({ length: 24 }, (_, i) => ({
+      role: "assistant",
+      text: `${"\u0001".repeat(180)}search-target-${i}`,
+      toolUses: [],
+    }));
+    rows.forEach((m, i) => {
+      h.call("capture", {
+        uuid: `preview-${i}`,
+        door: "response",
+        message: {
+          type: "assistant",
+          role: "assistant",
+          content: [{ type: "text", text: m.text }],
+        },
+      });
+    });
+    const index = h.call("index", { messages: [...rows, ...h.messages] });
+    expect(index.ok).toBe(true);
+    expect(index.cursor).not.toBeNull();
+    const search = h.call("search", { query: "search-target" });
+    expect(search.ok).toBe(true);
+    expect(search.cursor).not.toBeNull();
+  });
+
+  test("unsupported rows cannot borrow a text-only row's archive identity", () => {
+    const h = harness();
+    h.call("capture", {
+      uuid: "hidden-collision",
+      door: "response",
+      message: {
+        type: "assistant",
+        role: "assistant",
+        content: [
+          { type: "text", text: h.old.text },
+          { type: "thinking", thinking: "Never recall this hidden trace" },
+        ],
+      },
+    });
+    const index = h.call("index", { messages: h.messages });
+    expect(index.rows[0].id).toBeNull();
+    expect(index.rows[0].reasons).toContain("unobserved_or_ambiguous");
+    expect(
+      h.call("search", { query: "Never recall this hidden trace" }).matches,
+    ).toEqual([]);
+  });
+
+  test("counts the complete recall wrapper when deciding whether a note saves context", () => {
+    const h = harness();
+    const rows = Array.from({ length: 6 }, (_, i) => ({
+      role: "assistant",
+      text: `${i}: ${"x".repeat(100)}`,
+      toolUses: [],
+    }));
+    rows.forEach((m, i) => {
+      h.call("capture", {
+        uuid: `short-${i}`,
+        door: "response",
+        message: {
+          type: "assistant",
+          role: "assistant",
+          content: [{ type: "text", text: m.text }],
+        },
+      });
+    });
+    const messages = [...rows, ...h.messages];
+    const index = h.call("index", { messages });
+    const reply = h.call("plan", {
+      messages,
+      digest: index.digest,
+      from: index.rows[0].id,
+      to: index.rows[5].id,
+      note: "n".repeat(650),
+    });
+    expect(reply.errors).toContain("note_not_shorter");
+  });
+
   test("archives before preparing, consumes once, and recalls the exact old command after replacement", () => {
     const h = harness();
     const index = h.call("index", { messages: h.messages, window: 200000 });
     expect(index.ok).toBe(true);
     const id = index.rows[0].id;
+    expect(
+      h.call("plan", {
+        messages: h.messages,
+        digest: "outdated-index-digest",
+        from: id,
+        to: id,
+        note: "Done.",
+      }).code,
+    ).toBe("stale_projection");
     const prepared = h.call("plan", {
       messages: h.messages,
       digest: index.digest,

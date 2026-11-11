@@ -1,6 +1,6 @@
 # Verification record
 
-Recorded on 2026-11-11 in the claude-percy working copy. These checks cover research artifacts, tooling, and one external middleware contract. They do not establish a working product or improved task quality.
+Recorded on 2026-11-11 in the claude-percy working copy. The original checks cover research artifacts, tooling, and one external middleware contract. The S1 section adds implementation evidence from offline tests. None establishes live operation or improved task quality.
 
 ## Installed Claude contract
 
@@ -45,6 +45,22 @@ This is a summary of the fetched schema, not an exported declaration from the in
 `make diagrams` generated six Excalidraw scenes and rendered six PNGs through an isolated headless Brave profile. Google Chrome is absent on this host, so the renderer now detects Brave, Chrome, or Chromium instead of assuming one path. All six PNGs were visually inspected. No existing browser session was attached.
 
 `make docs` embedded six PNGs into each self-contained HTML page. The generated pages are ignored because they are about 1 MB each. Source HTML, PNGs, scenes, and generator scripts are tracked. Diagram 1 shows current evidence. Diagrams 2–6 are explicitly labeled proposals.
+
+## S1 implementation evidence (2026-11-11)
+
+S1 adds the `plugin` directory and the Node archive helper. The plugin ID is `percy`, because the installed validator reserves the `claude-` prefix. The product name remains claude-percy.
+
+`make format`, `make check`, and `make test` pass after the S1 implementation. The suite contains 16 tests across three files: two release-tooling tests, eleven real helper-process tests, and three adapter/helper tests. The property selector remains empty. It supplies no product proof.
+
+The helper tests recover exact text after a selective replacement. They reject changed history, split tool cycles, protected or recent rows, missing originals, and ambiguous unsupported content. Additional regression tests first failed on escaped JSON pagination, UTF-8 characters split across stdin chunks, unsupported rows borrowing a text-only identity, and recall-wrapper overhead. All now pass. Tests keep their archives in ignored `.cache/tests` folders.
+
+The adapter tests use the production registration function and real helper processes. A supplied host boundary carries the fresh engine handles. These tests prove one-shot deferred dispatch, archive preparation before replacement, exact old-command recall, and native delegation after stale-plan or archive failures. They do not resolve handles inside a live Claude conversation.
+
+`make plugin-test` passes `claude plugin validate plugin` and two offline installed tests on Claude Code 2.1.322. The validator reports one catalog-only warning for a missing icon. It reports explicit `.catch` handlers for the gating hooks. The tests prove native delegation, subagent bypass, deferred command dispatch, and acceptance of an explicit replacement-message event.
+
+The installed runner rejects compaction from `command.run`. S1 records the exact diagnostic and the approved `turn.complete` deferral in `docs/implementation-s1.md`. The offline kit does not create engine messages for a plugin-initiated compaction request. Its test separates request routing from an explicitly supplied compaction event. Natural command-to-turn delivery, real handle resolution, and host installation remain live gates.
+
+`pnpm run build` passes and stages the helper under ignored `plugin/helper`. A direct invocation of the compiled helper returns `ok: true` for `status`. That smoke invocation uses a repo-local `.cache/packaging-smoke` state root. No plugin load or installation occurs.
 
 ## Not performed
 

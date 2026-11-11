@@ -20,7 +20,7 @@ check-format: ## Check TypeScript and tooling formatting
 	@$(PNPM) exec biome format src plugin/hooks plugin/tests tests scripts *.config.ts package.json tsconfig*.json
 check-lint: ## Lint source and tooling
 	@$(PNPM) exec biome lint src plugin/hooks plugin/tests tests scripts *.config.ts
-check-types: ## Type-check the tooling scaffold
+check-types: ## Type-check the helper, adapter contract, and tooling
 	@$(PNPM) exec tsc --noEmit -p tsconfig.json
 check-knip: ## Find unused source and dependencies
 	@$(PNPM) exec knip
@@ -33,7 +33,7 @@ format: ## Apply formatter and safe lint fixes
 	@$(PNPM) exec biome check --write src plugin/hooks plugin/tests tests scripts *.config.ts package.json tsconfig*.json
 audit-deps: ## Query dependency advisories; network required
 	@$(PNPM) audit --audit-level=low
-test-unit: ## Run release-tooling boundary tests
+test-unit: ## Run helper-process, adapter, and release-tooling tests
 	@$(PNPM) exec vitest run --config vitest.unit.config.ts
 test-property: ## Run property selector; currently empty, not product proof
 	@$(PNPM) exec vitest run --config vitest.property.config.ts
@@ -41,12 +41,12 @@ test-integration: ## Run integration selector; currently empty
 	@$(PNPM) exec vitest run --config vitest.integration.config.ts
 test-llm: ## Reserved paid-model selector; not authorized in this task
 	@echo 'LLM tests are not implemented or authorized.' >&2; exit 2
-test: test-unit test-property ## Run the default scaffold suite
+test: test-unit test-property ## Run the offline implementation suite
 test-all: ## Run all existing Vitest tests; no model calls exist
 	@$(PNPM) exec vitest run --config vitest.config.ts
 test-coverage: ## Report scaffold coverage, not product acceptance
 	@$(PNPM) exec vitest run --coverage --config vitest.default.config.ts
-build: check test ## Build the tooling scaffold, not a functional mod
+build: check test ## Compile and stage the Node helper for the S1 mod
 	@$(PNPM) run build
 ci: check test audit-deps ## Run checks, tests, and online advisory audit
 dev: ## Watch TypeScript checks; no server

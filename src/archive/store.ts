@@ -1,5 +1,7 @@
+import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import {
+  chmodSync,
   closeSync,
   existsSync,
   fsyncSync,
@@ -14,6 +16,7 @@ import {
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, parse, resolve } from "node:path";
 import { canonical, type Message, stable } from "../projection/index.ts";
+import { alive, transaction } from "./lock.ts";
 
 export const hash = (value: unknown): string =>
   createHash("sha256").update(stable(value)).digest("hex");
@@ -25,6 +28,17 @@ function safe(path: string): void {
     if (existsSync(part) && lstatSync(part).isSymbolicLink())
       throw new Error("symlink_state_path");
   }
+}
+
+function privateOwned(path: string): void {
+  safe(path);
+  const stat = lstatSync(path);
+  if (typeof process.getuid !== "function" || stat.uid !== process.getuid())
+    throw new Error("foreign_state_owner");
+  if (!stat.isDirectory() && (!stat.isFile() || stat.nlink !== 1))
+    throw new Error("unsafe_state_file");
+  const mode = stat.isDirectory() ? 0o700 : 0o600;
+  if ((stat.mode & 0o777) !== mode) chmodSync(path, mode);
 }
 
 export interface Source {
@@ -49,10 +63,64 @@ export class Store {
     const state = process.env.XDG_STATE_HOME || join(homedir(), ".local/state");
     if (!isAbsolute(state)) throw new Error("invalid_state_root");
     this.scopeId = hash(scope).slice(0, 24);
-    this.root = join(state, "claude-percy", this.scopeId);
+    const archiveRoot = join(state, "claude-percy");
+    this.root = join(archiveRoot, this.scopeId);
     safe(this.root);
-    mkdirSync(join(this.root, "sources"), { recursive: true, mode: 0o700 });
-    mkdirSync(join(this.root, "receipts"), { mode: 0o700, recursive: true });
+    mkdirSync(archiveRoot, { recursive: true, mode: 0o700 });
+    privateOwned(archiveRoot);
+    for (const path of [
+      this.root,
+      join(this.root, "sources"),
+      join(this.root, "receipts"),
+    ]) {
+      mkdirSync(path, { recursive: true, mode: 0o700 });
+      privateOwned(path);
+    }
+  }
+  transaction<T>(action: () => T): T {
+    return transaction(this.root, action);
+  }
+  claim(): void {
+    const owner = this.has("owner.json")
+      ? this.read<{ hostPid: number; hostStartedAt: string; active: boolean }>(
+          "owner.json",
+        )
+      : null;
+    let hostStartedAt: string;
+    try {
+      hostStartedAt = execFileSync(
+        "/bin/ps",
+        ["-p", String(process.ppid), "-o", "lstart="],
+        { encoding: "utf8", timeout: 1000 },
+      ).trim();
+      if (!hostStartedAt) throw new Error("missing_parent");
+    } catch {
+      throw new Error("host_identity_unavailable");
+    }
+    if (owner?.active) {
+      if (owner.hostPid !== process.ppid && alive(owner.hostPid))
+        throw new Error("scope_busy");
+      if (
+        owner.hostPid === process.ppid &&
+        owner.hostStartedAt !== hostStartedAt
+      )
+        throw new Error("recovery_required");
+    }
+    this.write("owner.json", {
+      schema: 1,
+      hostPid: process.ppid,
+      hostStartedAt,
+      active: true,
+      touchedAt: new Date().toISOString(),
+    });
+  }
+  release(): void {
+    this.write("owner.json", {
+      schema: 1,
+      hostPid: process.ppid,
+      active: false,
+      touchedAt: new Date().toISOString(),
+    });
   }
   write(name: string, value: unknown): void {
     const path = join(this.root, name);
@@ -75,13 +143,14 @@ export class Store {
   }
   read<T>(name: string): T {
     const path = join(this.root, name);
-    safe(path);
+    privateOwned(path);
     return JSON.parse(readFileSync(path, "utf8")) as T;
   }
   has(name: string): boolean {
     return existsSync(join(this.root, name));
   }
   sources(): Source[] {
+    privateOwned(join(this.root, "sources"));
     return readdirSync(join(this.root, "sources"))
       .filter((name) => name.endsWith(".json"))
       .map((name) => this.source(name.slice(0, -5)));

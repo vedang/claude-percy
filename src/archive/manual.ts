@@ -211,6 +211,17 @@ function renderNote(plan: Plan): string {
 export function execute(request: Request): object {
   if (request.schema !== 1) throw new Error("unsupported_schema");
   const store = new Store(request.scope);
+  return store.transaction(() => {
+    store.claim();
+    return executeCommand(store, request);
+  });
+}
+
+function executeCommand(store: Store, request: Request): object {
+  if (request.command === "release") {
+    store.release();
+    return { ok: true };
+  }
   if (request.command === "capture") {
     if (typeof request.uuid !== "string" || !request.uuid)
       throw new Error("invalid_uuid");

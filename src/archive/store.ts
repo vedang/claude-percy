@@ -105,6 +105,9 @@ export class Store {
         owner.hostStartedAt !== hostStartedAt
       )
         throw new Error("recovery_required");
+      // An active lease has no timeout. Its durable identity stays unchanged
+      // until release or takeover; refreshing it adds no ownership guarantee.
+      if (owner.hostPid === process.ppid) return;
     }
     this.write("owner.json", {
       schema: 1,

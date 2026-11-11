@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import {
   closeSync,
   existsSync,
-  fsyncSync,
   linkSync,
   lstatSync,
   openSync,
@@ -10,7 +9,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 export function alive(pid: number): boolean {
   if (!Number.isSafeInteger(pid) || pid < 1)
@@ -20,15 +19,6 @@ export function alive(pid: number): boolean {
     return true;
   } catch (error) {
     return (error as NodeJS.ErrnoException).code !== "ESRCH";
-  }
-}
-
-function syncDirectory(path: string): void {
-  const fd = openSync(path, "r");
-  try {
-    fsyncSync(fd);
-  } finally {
-    closeSync(fd);
   }
 }
 
@@ -56,7 +46,6 @@ function take(path: string): () => void {
   const fd = openSync(temporary, "wx", 0o600);
   try {
     writeFileSync(fd, JSON.stringify(owner));
-    fsyncSync(fd);
   } finally {
     closeSync(fd);
   }
@@ -65,11 +54,11 @@ function take(path: string): () => void {
   } finally {
     unlinkSync(temporary);
   }
-  syncDirectory(dirname(path));
+  // Locks coordinate live processes, not durable archive state. Atomic link
+  // publishes a complete record; no archive write relies on lock persistence.
   return () => {
     if (existsSync(path) && inspect(path).nonce === owner.nonce) {
       unlinkSync(path);
-      syncDirectory(dirname(path));
     }
   };
 }
@@ -98,7 +87,6 @@ export function transaction<T>(root: string, action: () => T): T {
       if (existsSync(path)) {
         if (alive(inspect(path).pid)) throw new Error("transaction_busy");
         unlinkSync(path);
-        syncDirectory(root);
       }
       release = take(path);
     } finally {

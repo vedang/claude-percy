@@ -40,6 +40,22 @@ Continue test-first with these steps:
 4. Add 30-day safe pruning with private tombstones. Skip live leases, busy transactions, pending plans, and unresolved preparations. Refuse symlink or out-of-root candidates. Record what expired and when. Prevent a prune from racing an active writer. Tests must keep all data under ignored `.cache` folders.
 5. Update the README and verification record only after those paths work. Run `make format`, `make check`, `make test`, `pnpm run build`, and `make plugin-test`. Leave a fresh empty jj change after each small conventional commit. Run `br sync --flush-only` at the end, only in this project.
 
+## Attempt 2: command latency repair
+
+The expected resume point was verified: empty `rrktqlqr f20d52d8` on `zrupozor 980f11a9`. Jeeves's repeated timeout report supersedes the first checkpoint's claim that one passing suite established reliability.
+
+A repo-local benchmark compared 25 real helper invocations per command with S1 source at `57d22f8a` and S2 at `980f11a9`. Mean status latency increased from 59.6 to 87.8 ms. Fresh capture latency increased from 69.2 to 96.6 ms. The fixed `/bin/ps` lookup averaged only 1.53 ms. The additional durable lock publication/removal and repeated unchanged lease writes caused most of the increase. No lock retry loop exists.
+
+Transaction locks now publish complete owner records with atomic hard links without disk flushes. They coordinate live processes. They are not durable archive evidence. All durable archive writes still flush their files and directories. An unchanged active host lease is no longer rewritten for each helper call. Its identity still includes the parent PID and start stamp, and release/takeover still writes durable state. The lease has no timeout, so there is no activity deadline to refresh.
+
+A fresh-state repeat measured S1 status/capture at 62.0/72.2 ms and repaired S2 at 66.9/83.5 ms (capture range 76.6–121.7 ms). These are local samples, not a cross-machine performance promise. No timeout or fixture changed. The existing escaping/pagination test and all safety tests remain intact.
+
+`make format` passed. Ten consecutive `make test` commands each passed all 21 tests (unit suite durations 9.45–10.35 seconds). Another `make test` passed alongside `make check`. Both commands exited zero. Logs are `.cache/s2-review/test-01.log` through `test-10.log`, `concurrent-test.log`, `concurrent-check.log`, `baseline-timing.log` and `fixed-fresh-timing.log`. The focused pre-fix manual suite also passed locally. The recorded coordinator failures remain the regression evidence. No claim is made that it reproduced in this worker's one pre-fix run.
+
+Policy rejected a batch command with dynamically constructed log targets before execution. The worker stopped that operation. Jeeves approved individual gates with literal repo-local log paths. The ten runs used that form.
+
+Reconciliation, lifecycle and retention are still outstanding at this latency checkpoint.
+
 ## Scope constraints
 
 Continue offline only. No paid calls, live Claude sessions, `~/.claude` changes, plugin installation, dependency installation, push, or S3 work. Do not start other agents or drive Rex. The coordinator owns the Jeeves ledger.

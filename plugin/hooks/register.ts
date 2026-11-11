@@ -86,9 +86,11 @@ async function run(
 }
 
 async function observe($: Host, state: State): Promise<void> {
+  const started = state.generation;
   const reply = await run($, state, "reconcile", {
     messages: await $.session.messages(),
   });
+  if (started !== state.generation) return;
   if (
     reply.lastOutcome?.outcome === "installed" &&
     reply.lastOutcome.planId !== state.lastInstalledPlan
@@ -144,6 +146,18 @@ function nudgeThreshold(
       NUDGE_FRACTION * (windows.length ? Math.min(...windows) : ASSUMED_WINDOW),
     ),
   );
+}
+
+async function contextWindow($: Host): Promise<number | undefined> {
+  try {
+    const context = (await $.session.usage({ breakdown: "summary" })).context;
+    const windows = [context?.window, context?.breakdown?.rawMaxTokens].filter(
+      positive,
+    );
+    return windows.length ? Math.min(...windows) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function register(on: On): void {
@@ -341,12 +355,7 @@ export function register(on: On): void {
         );
       else {
         const messages = await $.session.messages();
-        let window: number | undefined;
-        try {
-          window = (await $.session.usage()).context?.window;
-        } catch {
-          /* estimates use the conservative default */
-        }
+        const window = await contextWindow($);
         reply = await run(
           $,
           state,
@@ -451,7 +460,9 @@ export function register(on: On): void {
     const started = state.generation;
     let reply: Reply;
     try {
-      reply = await run($, state, "apply", { messages: e.messages });
+      const window = await contextWindow($);
+      if (state.generation !== started) return next(e);
+      reply = await run($, state, "apply", { messages: e.messages, window });
       if (state.generation !== started) return next(e);
     } catch {
       state.outcome = "Percy archive failed; delegated to native compaction.";

@@ -22,6 +22,7 @@ interface Snapshot {
   messages: Message[];
   ids: (string | null)[];
   boundary: number;
+  window?: number;
   digest: string;
 }
 interface Plan {
@@ -167,6 +168,7 @@ function snapshot(
     messages,
     ids,
     boundary: recentBoundary(messages, window),
+    window,
     digest: hash(messages.map(canonical)),
   };
 }
@@ -422,7 +424,7 @@ function executeCommand(store: Store, request: Request): object {
       trims.forEach((ordinal) => {
         store.source(indexed.ids[ordinal] ?? "");
       });
-      const s = snapshot(store, messages, request.window);
+      const s = snapshot(store, messages, request.window ?? indexed.window);
       const plan: Plan = {
         snapshot: s,
         from: -1,
@@ -455,7 +457,7 @@ function executeCommand(store: Store, request: Request): object {
     indexed.ids.slice(from, to + 1).forEach((id) => {
       store.source(id ?? "");
     });
-    const s = snapshot(store, messages, request.window);
+    const s = snapshot(store, messages, request.window ?? indexed.window);
     const plan: Plan = {
       snapshot: s,
       from,
@@ -466,8 +468,11 @@ function executeCommand(store: Store, request: Request): object {
     const replacementSize = stable(
       canonical({ role: "assistant", text: renderNote(plan), toolUses: [] }),
     ).length;
-    const originalSize = stable(indexed.messages.slice(from, to + 1)).length;
-    if (Math.ceil(replacementSize / 4) >= Math.ceil(originalSize / 4))
+    // The surrounding array brackets exist before and after the edit. Do not
+    // count them as savings from the selected span.
+    const originalSize =
+      stable(indexed.messages.slice(from, to + 1)).length - 2;
+    if (Math.floor((originalSize - replacementSize) / 4) < 1)
       return invalidPlan(["note_not_shorter"]);
     if (store.has("pending.json") && !store.read<Plan>("pending.json").consumed)
       return { ok: false, code: "plan_pending" };
@@ -498,7 +503,7 @@ function executeCommand(store: Store, request: Request): object {
     });
     const boundary = Math.min(
       plan.snapshot.boundary,
-      recentBoundary(messages, request.window),
+      recentBoundary(messages, request.window ?? plan.snapshot.window),
     );
     const errors = plan.trims
       ? plan.trims.flatMap((ordinal) =>

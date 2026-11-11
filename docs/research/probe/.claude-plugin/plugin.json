@@ -1,0 +1,7 @@
+{
+  "name": "percy-capability-probe",
+  "version": "0.0.1",
+  "description": "Offline compaction contract probe, not a usable compaction plugin",
+  "author": { "name": "Vedang Manerikar" },
+  "license": "UNLICENSED"
+}

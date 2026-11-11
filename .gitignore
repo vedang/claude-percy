@@ -1,2 +1,10 @@
 .agents/plans
 .pi/subagents
+node_modules/
+.cache/
+dist/
+coverage/
+*.tsbuildinfo
+__pycache__/
+docs/architecture/architecture.html
+docs/architecture/design.html

@@ -92,6 +92,20 @@ Retention tests exercise 29- and 31-day inactivity, old active leases, a real de
 
 Final `make format`, `make check`, `pnpm run build` and `make plugin-test` pass. The installed suite passes both transport tests on Claude Code 2.1.322. The catalog icon warning remains. The property selector is empty and supplies no product proof. Logs remain under ignored `.cache/s2-review/`, including `final-test-01.log` through `final-test-10.log` and `final-concurrent-{check,test}.log`.
 
+## S3 implementation evidence (2026-11-11)
+
+S3 adds batched tool-output trims, size-based planning nudges and plan limits. The candidate remains offline-only. See [S3 decisions and evidence](../implementation-s3.md) for defaults, commit IDs and test ownership.
+
+The real helper suite proves exact archived output remains recoverable after trim preparation. It checks completed protocol pairs, exact 999/1,000-token savings limits, invalid batches, missing originals and the 20,000-token multi-row collapse cap. A regression test proves unchanged array brackets cannot count as savings. Another proves application retains a detected small-window recent budget.
+
+Adapter tests retain fresh handles for calls and untouched rows. They preserve result IDs and error flags across a batch. Nudge tests cover the 70-percent threshold, the 200,000-token ceiling, smaller exposed boundaries and the conservative unknown-window assumption. They also cover missing usage, queued input, the 50,000-token interval and rearming after observed installation. No reminder starts a model turn.
+
+Ten consecutive `make test` commands each passed all 82 tests. Unit-suite durations ranged from 28.50 to 45.12 seconds. Logs are `.cache/s3-review/final-test-01.log` through `.cache/s3-review/final-test-10.log`. The property selector remains empty. No generated-property coverage is claimed.
+
+`make format`, `make check`, `pnpm run build` and `make plugin-test` pass. The installed suite passes three tests on Claude Code 2.1.322. Its new prompt test proves free summary usage and prompt-context attachment through installed middleware. It does not measure live native auto-compaction timing. The catalog icon warning remains.
+
+A benchmark used 25 real Node helper invocations per command before and after S3. Mean status latency changed from 67.1 to 68.1 ms. Mean capture latency changed from 76.3 to 76.8 ms. Logs remain at `.cache/s3-review/before-timing.log` and `.cache/s3-review/after-timing.log`. These local samples do not establish large-history planning performance.
+
 ## Not performed
 
 No Claude conversation, paid API call, live compaction, resume test, local plugin installation, settings edit, push, remote operation, or publication occurred. No native/Percy comparison ran. The design gives a paired continuity protocol and labels missing offline baselines instead of inventing native summaries.

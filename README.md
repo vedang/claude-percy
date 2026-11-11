@@ -1,6 +1,6 @@
 # claude-percy
 
-claude-percy implements manual selective compaction in Claude Code, with S2 archive safety. Compaction replaces older history with a shorter note. Percy keeps captured originals in a local archive so the model can recall exact evidence later.
+claude-percy implements selective compaction in Claude Code, with archived tool-output trims and size nudges. Compaction replaces older history with a shorter note. Percy keeps captured originals in a local archive so the model can recall exact evidence later.
 
 The implementation passes offline tests and awaits review. It is not approved for live use or installation. No live Claude session, paid model call, configuration change, or installation ran during this work. Token savings and better task results are not measured.
 
@@ -8,7 +8,9 @@ The implementation passes offline tests and awaits review. It is not approved fo
 
 The plugin ID is `percy`. Claude Code reserves names that start with `claude-`.
 
-The model calls `percy_index` to get stable source IDs, eligibility reasons, and a digest of the current history. A digest detects changes to the indexed history. The model then calls `percy_plan` with one completed range and a shorter factual note. Plan submission does not change context or request compaction.
+The model calls `percy_index` to get stable source IDs, eligibility reasons, and a digest of the current history. A digest detects changes to the indexed history. The model then calls `percy_plan` with one completed range and a shorter factual note. Alternatively, it submits a `trim` array of up to 16 old result-row IDs. It cannot mix these modes. Plan submission does not change context or request compaction.
+
+A trim replaces result text with an archive pointer. It keeps the matching call, result IDs and error flags. Only observed, adjacent, completed text-only tool cycles qualify. Each selected row must save at least 1,000 estimated tokens after recall pointers. The linter rejects invalid edits and gives repair guidance.
 
 The user command `/percy-apply` arms one request. It says that the request applies at the end of the next turn. A separate `turn.complete` handler requests compaction without starting a model turn. New user input or unrelated tool work invalidates the plan. Without a valid plan, Percy delegates to native compaction. The installed offline runner tests this dispatch. Natural event delivery still needs separate live approval and proof.
 
@@ -17,6 +19,12 @@ At the compaction boundary, Percy keeps untouched messages through fresh engine 
 The model calls `percy_recall` with an archive ID to recover exact captured text. It can also search with a literal query. Read and search results include continuation cursors for more output. Percy does not promise recovery of unobserved history, images, or hidden reasoning.
 
 The helper detects its archive location from the operating system. It uses `$XDG_STATE_HOME/claude-percy` or `~/.local/state/claude-percy`. It needs no plugin configuration. Tests keep all archive data under this repository's ignored `.cache/tests` directory.
+
+## Size nudges
+
+Percy adds a planning reminder to an existing user prompt near the smaller of 200,000 tokens and 70 percent of the detected boundary. It respects smaller exposed compaction windows and thresholds. For a 200,000-token window, the normal trigger is 140,000 tokens. The adapter reads free summary usage only.
+
+If tokens are known but the window is unavailable, Percy assumes 80,000 tokens and triggers at 56,000. Unknown token usage produces no nudge. Another reminder needs 50,000 more tokens or a newly observed installed edit. Queued input takes priority. Percy starts no idle turn or separate model call. Applying a plan still requires `/percy-apply`.
 
 ## Archive safety and retention
 
@@ -50,4 +58,4 @@ make plugin-test
 
 ## Design and evidence
 
-Read [S1 decisions and limitations](docs/implementation-s1.md), the [S2 implementation and checkpoints](docs/implementation-s2.md), and the [verification record](docs/research/verification.md). The original [study](docs/research/study.md), [extension-point inventory](docs/research/claude-code-extension-points.md), and [architecture guide](docs/architecture/README.md) explain the design. The architecture proposal predates S1. Its S1 correction records the installed host constraints.
+Read [S1 decisions and limitations](docs/implementation-s1.md), the [S2 implementation and checkpoints](docs/implementation-s2.md), [S3 decisions and evidence](docs/implementation-s3.md), and the [verification record](docs/research/verification.md). The original [study](docs/research/study.md), [extension-point inventory](docs/research/claude-code-extension-points.md), and [architecture guide](docs/architecture/README.md) explain the design. The architecture proposal predates S1. Its S1 correction records the installed host constraints.

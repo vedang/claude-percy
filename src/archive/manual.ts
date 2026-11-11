@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   canonical,
   type Message,
@@ -7,6 +8,12 @@ import {
   stable,
   suffixAllowed,
 } from "../projection/index.ts";
+import {
+  lastOutcome,
+  type Receipt,
+  reconcile,
+  unresolved,
+} from "./reconcile.ts";
 import { hash, Store } from "./store.ts";
 
 interface Snapshot {
@@ -314,10 +321,22 @@ function executeCommand(store: Store, request: Request): object {
       coverage:
         "observed text only; late-load and unsupported rows are ineligible",
       pendingPlan: plan && !plan.consumed ? plan.id : null,
-      lastOutcome: store.has("last.json") ? store.read("last.json") : null,
+      lastOutcome: lastOutcome(store),
+      reconciliationRequired: store.needsReconciliation() || unresolved(store),
     };
   }
   const messages = messagesOf(request);
+  if (!reconcile(store, messages))
+    return { ok: false, code: "reconciliation_required" };
+  if (request.command === "reconcile" || store.needsReconciliation()) {
+    if (store.has("pending.json")) {
+      const pending = store.read<Plan>("pending.json");
+      if (!pending.consumed && !verifySuffix(store, pending.snapshot, messages))
+        store.write("pending.json", { ...pending, consumed: true });
+    }
+    store.reconciled();
+  }
+  if (request.command === "reconcile") return { ok: true };
   if (request.command === "index") {
     const s = snapshot(store, messages, request.window);
     store.write("index.json", s);
@@ -370,7 +389,7 @@ function executeCommand(store: Store, request: Request): object {
       from,
       to,
       note,
-      id: hash({ digest: s.digest, from, to, note }),
+      id: hash({ digest: s.digest, from, to, note, nonce: randomUUID() }),
     };
     const replacementSize = stable(
       canonical({ role: "assistant", text: renderNote(plan), toolUses: [] }),
@@ -408,16 +427,15 @@ function executeCommand(store: Store, request: Request): object {
       { role: "assistant" as const, text, toolUses: [] },
       ...messages.slice(plan.to + 1),
     ];
-    const receipt = {
+    const receipt: Receipt = {
       planId: plan.id,
-      beforeDigest: hash(messages),
-      proposedDigest: hash(proposed),
+      beforeHashes: messages.map((message) => hash(canonical(message))),
+      proposedHashes: proposed.map((message) => hash(canonical(message))),
       originalIds: ids,
       preparedAt: new Date().toISOString(),
       outcome: "prepared; host installation unobserved",
     };
     store.write(`receipts/${plan.id}.json`, receipt);
-    store.write("last.json", receipt);
     return {
       ok: true,
       replacement: { from: plan.from, to: plan.to, text },

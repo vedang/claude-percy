@@ -72,6 +72,7 @@ export class Store {
       this.root,
       join(this.root, "sources"),
       join(this.root, "receipts"),
+      join(this.root, "observations"),
     ]) {
       mkdirSync(path, { recursive: true, mode: 0o700 });
       privateOwned(path);
@@ -79,6 +80,19 @@ export class Store {
   }
   transaction<T>(action: () => T): T {
     return transaction(this.root, action);
+  }
+  needsReconciliation(): boolean {
+    return (
+      this.read<{ reconciliationRequired?: boolean }>("owner.json")
+        .reconciliationRequired === true
+    );
+  }
+  reconciled(): void {
+    if (this.needsReconciliation())
+      this.write("owner.json", {
+        ...this.read<object>("owner.json"),
+        reconciliationRequired: false,
+      });
   }
   claim(): void {
     const owner = this.has("owner.json")
@@ -114,6 +128,7 @@ export class Store {
       hostPid: process.ppid,
       hostStartedAt,
       active: true,
+      reconciliationRequired: owner !== null,
       touchedAt: new Date().toISOString(),
     });
   }
@@ -122,6 +137,7 @@ export class Store {
       schema: 1,
       hostPid: process.ppid,
       active: false,
+      reconciliationRequired: true,
       touchedAt: new Date().toISOString(),
     });
   }
@@ -152,11 +168,14 @@ export class Store {
   has(name: string): boolean {
     return existsSync(join(this.root, name));
   }
+  names(directory: string): string[] {
+    privateOwned(join(this.root, directory));
+    return readdirSync(join(this.root, directory)).filter((name) =>
+      name.endsWith(".json"),
+    );
+  }
   sources(): Source[] {
-    privateOwned(join(this.root, "sources"));
-    return readdirSync(join(this.root, "sources"))
-      .filter((name) => name.endsWith(".json"))
-      .map((name) => this.source(name.slice(0, -5)));
+    return this.names("sources").map((name) => this.source(name.slice(0, -5)));
   }
   source(id: string): Source {
     if (!new RegExp(`^${this.scopeId}-[a-f0-9]{24}$`).test(id))

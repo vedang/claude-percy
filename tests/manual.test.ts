@@ -56,11 +56,167 @@ function harness() {
       door: "response",
     });
   });
-  return { root, scope, call, messages, old };
+  function crash(command: string, boundary: string, data: object = {}) {
+    const child = spawnSync(
+      process.execPath,
+      [
+        "--experimental-strip-types",
+        "tests/support/archive-crash.mjs",
+        boundary,
+      ],
+      {
+        cwd: resolve("."),
+        env: { ...process.env, XDG_STATE_HOME: root },
+        input: JSON.stringify({ schema: 1, scope, command, ...data }),
+        encoding: "utf8",
+      },
+    );
+    expect(child.signal, child.stderr).toBe("SIGKILL");
+  }
+  function plan() {
+    const index = call("index", { messages });
+    const id = index.rows[0].id;
+    const data = {
+      messages,
+      digest: index.digest,
+      from: id,
+      to: id,
+      note: "Done.",
+    };
+    return {
+      id,
+      data,
+      scopeRoot: resolve(root, "claude-percy", index.scopeId),
+    };
+  }
+  return { root, scope, call, crash, plan, messages, old };
 }
 afterEach(() => {
   for (const root of roots.splice(0))
     rmSync(root, { recursive: true, force: true });
+});
+
+describe("crash reconciliation through durable helper boundaries", () => {
+  test("an interrupted source or pending-plan temporary file is not an acknowledgement", () => {
+    const h = harness();
+    const message = {
+      type: "assistant",
+      role: "assistant",
+      content: [{ type: "text", text: "not yet committed" }],
+    };
+    h.crash("capture", "sources/:temporary", {
+      uuid: "temporary",
+      door: "response",
+      message,
+    });
+    expect(h.call("search", { query: "not yet committed" }).matches).toEqual(
+      [],
+    );
+    const captured = h.call("capture", {
+      uuid: "temporary",
+      door: "response",
+      message,
+    });
+    expect(h.call("read", { id: captured.id }).text).toBe("not yet committed");
+    const { data } = h.plan();
+    h.crash("plan", "pending.json:temporary", data);
+    expect(h.call("status").pendingPlan).toBeNull();
+    expect(h.call("apply", { messages: h.messages }).code).toBe("no_plan");
+  });
+  test.each(["installed", "not_installed", "uncertain"])(
+    "records %s from fresh ordered history without replaying preparation",
+    (outcome) => {
+      const h = harness();
+      const { id, data } = h.plan();
+      expect(h.call("plan", data).ok).toBe(true);
+      const prepared = h.call("apply", { messages: h.messages });
+      expect(prepared.ok).toBe(true);
+      const messages = [...h.messages];
+      if (outcome === "installed")
+        messages[0] = {
+          role: "assistant",
+          text: prepared.replacement.text,
+          toolUses: [],
+        };
+      if (outcome === "uncertain")
+        messages[0] = { ...messages[0], text: "different prefix" };
+      messages.push({
+        role: "user",
+        text: "New work after restart",
+        toolUses: [],
+      });
+      const reply = h.call("reconcile", { messages });
+      expect(reply.ok).toBe(outcome !== "uncertain");
+      expect(h.call("status").lastOutcome.outcome).toBe(outcome);
+      expect(h.call("apply", { messages }).code).toBe(
+        outcome === "uncertain" ? "reconciliation_required" : "no_plan",
+      );
+      expect(h.call("read", { id }).text).toBe(h.old.text);
+      expect(h.call("search", { query: "Exact command" }).matches[0].id).toBe(
+        id,
+      );
+      if (outcome === "uncertain") {
+        expect(h.call("index", { messages }).code).toBe(
+          "reconciliation_required",
+        );
+        expect(h.call("reconcile", { messages: h.messages }).ok).toBe(true);
+        expect(h.call("status").lastOutcome.outcome).toBe("not_installed");
+      }
+    },
+  );
+
+  test("a source committed before a crash remains exact and a pending plan committed before a crash needs fresh history", () => {
+    const h = harness();
+    const message = {
+      type: "assistant",
+      role: "assistant",
+      content: [{ type: "text", text: "survives source crash" }],
+    };
+    h.crash("capture", "sources/", {
+      uuid: "source-crash",
+      door: "response",
+      message,
+    });
+    const found = h.call("search", { query: "survives source crash" })
+      .matches[0];
+    expect(h.call("read", { id: found.id }).text).toBe("survives source crash");
+    const { data } = h.plan();
+    h.crash("plan", "pending.json", data);
+    expect(h.call("reconcile", { messages: h.messages }).ok).toBe(true);
+    expect(h.call("apply", { messages: h.messages }).ok).toBe(true);
+  });
+
+  test.each([
+    "consumed",
+    "receipts/:temporary",
+    "receipts/",
+    "observations/:temporary",
+    "observations/",
+  ])("does not replay after a crash at %s", (boundary) => {
+    const h = harness();
+    const { id, data } = h.plan();
+    expect(h.call("plan", data).ok).toBe(true);
+    if (boundary.startsWith("observations/")) {
+      const prepared = h.call("apply", { messages: h.messages });
+      expect(prepared.ok).toBe(true);
+      // The host edit is real fixture state, not a durable acknowledgement.
+      h.messages[0] = {
+        role: "assistant",
+        text: prepared.replacement.text,
+        toolUses: [],
+      };
+      h.crash("reconcile", boundary, { messages: h.messages });
+    } else h.crash("apply", boundary, { messages: h.messages });
+    expect(h.call("reconcile", { messages: h.messages }).ok).toBe(true);
+    expect(h.call("apply", { messages: h.messages }).code).toBe("no_plan");
+    expect(h.call("read", { id }).text).toBe(h.old.text);
+    const status = h.call("status");
+    expect(status.pendingPlan).toBeNull();
+    if (boundary !== "consumed" && boundary !== "receipts/:temporary")
+      expect(status.lastOutcome.outcome).toBe(
+        boundary.startsWith("observations/") ? "installed" : "not_installed",
+      );
+  });
 });
 
 describe("manual archive-to-projection round trip", () => {

@@ -56,6 +56,18 @@ Policy rejected a batch command with dynamically constructed log targets before 
 
 Reconciliation, lifecycle and retention are still outstanding at this latency checkpoint.
 
+## Attempt 2: durable reconciliation and crash matrix
+
+Prepared receipts now contain the ordered canonical-message hashes for the before and proposed histories. A fresh `reconcile` command compares either complete prefix with current host history. Appended work does not invalidate an observation. The helper writes a separate observation with `installed`, `not_installed`, or `uncertain`. An uncertain observation blocks index, plan and apply. Read, search and status remain available. A later exact prefix can resolve uncertainty. If later history changes, a resolved observation still records the earlier result.
+
+Each selective command checks unresolved receipts before proceeding. Consumed plans are never replayed. New explicit proposals receive unique intent IDs. Status derives its latest outcome from receipts and observations instead of a mutable `last.json` copy. This removes a second write that can disagree after a crash.
+
+A replacement host persists a reconciliation-required gate in its lease. It can recall originals immediately. Before reusing a pending plan, fresh history must still pass the plan's prefix and permitted-suffix rules. A changed prefix consumes the old plan. A matching prefix permits the pending intent, but never a consumed preparation.
+
+The crash fixture wraps existing storage writes and real file flushes in a separate ordinary Node process. It kills that process with SIGKILL after the selected real boundary. No production crash flags or fake durable write results exist. Tests cover temporary flushes and commits for sources and pending plans. They cover consumption before preparation and the receipt's temporary flush. They cover receipt commit before host installation and host installation before observation. They also cover the observation's temporary flush and commit. Temporary files never count as committed evidence. Tests also cover installed/not-installed/uncertain prefixes, appended work, later resolution, read-only recall, and live-parent death with matching or changed pending history.
+
+The first reconciliation tests failed against the preceding product because `reconcile` was unknown and no observations existed. After implementation, `make format`, `make check` and `make test` pass with 33 tests across four files. The property selector remains empty. Logs are `.cache/s2-review/reconcile-{red,green,format,check,test}.log`. Lifecycle and retention remain outstanding.
+
 ## Scope constraints
 
 Continue offline only. No paid calls, live Claude sessions, `~/.claude` changes, plugin installation, dependency installation, push, or S3 work. Do not start other agents or drive Rex. The coordinator owns the Jeeves ledger.

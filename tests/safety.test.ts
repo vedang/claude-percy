@@ -104,6 +104,61 @@ test("a live host owns its scope, a competing host cannot mutate it, and a dead 
   ).toBe(second.child.pid);
 });
 
+test.each(["unchanged", "changed"])(
+  "dead-host pending plans require fresh %s history before reuse",
+  async (history) => {
+    const env = environment();
+    const first = await env.host();
+    const messages = [
+      {
+        role: "assistant",
+        text: "Completed evidence\n".repeat(100),
+        toolUses: [],
+      },
+      { role: "assistant", text: "Other evidence\n".repeat(200), toolUses: [] },
+      { role: "user", text: "Current work\n".repeat(12000), toolUses: [] },
+    ];
+    for (const [i, message] of messages.entries())
+      expect(
+        (
+          await first.call("capture", {
+            uuid: `takeover-${i}`,
+            door: "response",
+            message: {
+              type: message.role,
+              role: message.role,
+              content: [{ type: "text", text: message.text }],
+            },
+          })
+        ).ok,
+      ).toBe(true);
+    const index = await first.call("index", { messages });
+    const id = index.rows[0].id;
+    expect(
+      (
+        await first.call("plan", {
+          messages,
+          digest: index.digest,
+          from: id,
+          to: id,
+          note: "Completed.",
+        })
+      ).ok,
+    ).toBe(true);
+    first.child.kill("SIGKILL");
+    await once(first.child, "exit");
+    const second = await env.host();
+    expect((await second.call("status")).reconciliationRequired).toBe(true);
+    expect((await second.call("read", { id })).text).toBe(messages[0].text);
+    if (history === "changed") messages[0].text += "changed";
+    expect((await second.call("reconcile", { messages })).ok).toBe(true);
+    expect((await second.call("status")).reconciliationRequired).toBe(false);
+    const applied = await second.call("apply", { messages });
+    expect(applied.ok).toBe(history === "unchanged");
+    if (history === "changed") expect(applied.code).toBe("no_plan");
+  },
+);
+
 test("an exclusive transaction blocks another helper and recovers after the holder is killed", async () => {
   const env = environment();
   const holder = spawn(

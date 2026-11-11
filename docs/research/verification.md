@@ -62,6 +62,18 @@ The installed runner rejects compaction from `command.run`. S1 records the exact
 
 `pnpm run build` passes and stages the helper under ignored `plugin/helper`. A direct invocation of the compiled helper returns `ok: true` for `status`. That smoke invocation uses a repo-local `.cache/packaging-smoke` state root. No plugin load or installation occurs.
 
+## S1 review: repeated unit runs
+
+Jeeves reported one failure in the large Unicode recall test after `make check`. Two later runs passed. The original failure log was not retained, so its exact cause is not established.
+
+Review runs did not reproduce that failure. The original suite passed alongside `make check`, in three parallel suites, and in six parallel suites. The recall test took 2.57 to 3.13 seconds in the parallel runs. Vitest 5 checks elapsed time against its default five-second deadline after a synchronous test returns. Repeated helper process startup left this test exposed to transient load.
+
+The fixture now uses 101 newline records instead of 1,800. It still contains more than 64 KiB of UTF-8 text. The test also requires a continuation page at the 100-line limit. Every page still passes through a real helper process. No timeout, production code, or test coverage limit changed. Temporarily removing streaming UTF-8 decoding still makes the reduced fixture fail exact recovery. The decoder was restored before all final runs.
+
+Ten consecutive full unit runs each passed all 16 tests. The recall test took 1.126 to 1.164 seconds. Another full unit run passed alongside `make check`, with the recall test at 1.154 seconds. A final `make test` passed all 16 tests and the empty property selector. `make format` and `make check` also passed.
+
+Local logs and JSON reports remain under ignored `.cache/s1-review`. Files named `baseline-*` record review runs before the fixture change. Files named `fixed-sequential-1` through `fixed-sequential-10` record the ten consecutive runs. Files named `fixed-load-*` record the concurrent run. `utf8-mutation.log` records the deliberate decoder regression. These results reduce the timing risk but do not prove the cause of the unrecorded original failure.
+
 ## Not performed
 
 No Claude conversation, paid API call, live compaction, resume test, local plugin installation, settings edit, push, remote operation, or publication occurred. No native/Percy comparison ran. The design gives a paired continuity protocol and labels missing offline baselines instead of inventing native summaries.

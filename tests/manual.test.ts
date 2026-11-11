@@ -66,8 +66,11 @@ afterEach(() => {
 describe("manual archive-to-projection round trip", () => {
   test("recall pages round-trip escaped Unicode and control characters within the JSON byte limit", () => {
     const h = harness();
+    // Cross a 64 KiB stdin chunk and the 100-line page boundary without
+    // launching a fresh helper for hundreds of redundant newline records.
     const text =
-      "\u0001".repeat(3000) + "🧭".repeat(25000) + '\\"🧭\n'.repeat(1800);
+      "\u0001".repeat(3000) + "🧭".repeat(17000) + '\\"🧭\n'.repeat(101);
+    expect(Buffer.byteLength(text)).toBeGreaterThan(64 * 1024);
     const captured = h.call("capture", {
       uuid: "escaped",
       door: "response",
@@ -79,6 +82,7 @@ describe("manual archive-to-projection round trip", () => {
     });
     let cursor: number | null = 0;
     let recovered = "";
+    let lineLimited = false;
     do {
       const reply = h.call("read", { id: captured.id, cursor });
       expect(reply.ok).toBe(true);
@@ -86,10 +90,13 @@ describe("manual archive-to-projection round trip", () => {
         12000,
       );
       expect(reply.text.split("\n").length).toBeLessThanOrEqual(101);
+      if (reply.text.split("\n").length === 101 && reply.cursor !== null)
+        lineLimited = true;
       recovered += reply.text;
       cursor = reply.cursor;
     } while (cursor !== null);
-    expect(recovered).toBe(text);
+    expect(lineLimited).toBe(true);
+    expect(recovered === text).toBe(true);
   });
 
   test("index and search pages stay bounded even when previews need JSON escaping", () => {

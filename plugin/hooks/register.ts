@@ -6,6 +6,7 @@ interface Reply {
   outcome?: string;
   replacement?: { from: number; to: number; text: string };
   trims?: { ordinal: number; message: Message }[];
+  lastOutcome?: { planId: string; outcome: string } | null;
 }
 
 interface Scope {
@@ -59,6 +60,9 @@ interface State {
   outcome: string;
   scope?: Scope;
   generation: number;
+  lastNudgeTokens?: number;
+  lastNudgeThreshold?: number;
+  lastInstalledPlan?: string;
 }
 
 function reset(state: State): void {
@@ -66,6 +70,9 @@ function reset(state: State): void {
   state.armed = false;
   state.applying = false;
   state.outcome = "No selective application requested.";
+  state.lastNudgeTokens = undefined;
+  state.lastNudgeThreshold = undefined;
+  state.lastInstalledPlan = undefined;
 }
 
 async function run(
@@ -82,6 +89,13 @@ async function observe($: Host, state: State): Promise<void> {
   const reply = await run($, state, "reconcile", {
     messages: await $.session.messages(),
   });
+  if (
+    reply.lastOutcome?.outcome === "installed" &&
+    reply.lastOutcome.planId !== state.lastInstalledPlan
+  ) {
+    state.lastInstalledPlan = reply.lastOutcome.planId;
+    state.lastNudgeTokens = undefined;
+  }
   if (!reply.ok) {
     state.enabled = false;
     state.outcome =
@@ -104,6 +118,34 @@ async function open($: Host, state: State): Promise<void> {
   await observe($, state);
 }
 
+// Defaults from the design and pi-percy. No full token-count API or settings.
+const NUDGE_FRACTION = 0.7;
+const MAX_NUDGE_TOKENS = 200000;
+const NUDGE_STEP = 50000;
+const ASSUMED_WINDOW = 80000;
+
+function positive(value: number | undefined): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+function nudgeThreshold(
+  context: NonNullable<
+    Awaited<ReturnType<Host["session"]["usage"]>>["context"]
+  >,
+): number {
+  const windows = [
+    context.window,
+    context.breakdown?.rawMaxTokens,
+    context.breakdown?.autoCompactThreshold,
+  ].filter(positive);
+  return Math.floor(
+    Math.min(
+      MAX_NUDGE_TOKENS,
+      NUDGE_FRACTION * (windows.length ? Math.min(...windows) : ASSUMED_WINDOW),
+    ),
+  );
+}
+
 export function register(on: On): void {
   const state: State = {
     enabled: true,
@@ -112,6 +154,49 @@ export function register(on: On): void {
     outcome: "No selective application requested.",
     generation: 0,
   };
+
+  on("prompt.submit", async ($, e, next) => {
+    if (
+      !state.enabled ||
+      state.applying ||
+      e.turnId ||
+      e.wait ||
+      !["composer", "bridge", "sdk"].includes(e.origin?.kind)
+    )
+      return next(e);
+    const started = state.generation;
+    let context: Awaited<ReturnType<Host["session"]["usage"]>>["context"];
+    try {
+      context = (await $.session.usage({ breakdown: "summary" })).context;
+    } catch {
+      return next(e);
+    }
+    if (started !== state.generation || !context || !positive(context.tokens))
+      return next(e);
+    const threshold = nudgeThreshold(context);
+    if (context.tokens < threshold) {
+      state.lastNudgeTokens = undefined;
+      return next(e);
+    }
+    if (
+      state.lastNudgeThreshold === threshold &&
+      state.lastNudgeTokens !== undefined &&
+      context.tokens < state.lastNudgeTokens + NUDGE_STEP
+    )
+      return next(e);
+    const result = await next({
+      ...e,
+      context: [
+        ...(e.context ?? []),
+        `[Percy size nudge: ${context.tokens} input tokens; trigger ${threshold}.] Continue the user's request first. Before native auto-compaction, call percy_index and propose one useful batch with percy_plan: trim large completed old tool results or collapse a completed range with a factual note. Keep current work and user corrections unchanged; use percy_recall for exact old evidence. Ask the user for /percy-apply. Nothing has been compacted; native compaction remains enabled.`,
+      ],
+    });
+    if (started === state.generation && !(result as { drop?: string })?.drop) {
+      state.lastNudgeTokens = context.tokens;
+      state.lastNudgeThreshold = threshold;
+    }
+    return result;
+  }).catch(async ($, e, next) => next(e));
 
   on("classic.SessionStart", async ($, e, next) => {
     const result = await next(e);

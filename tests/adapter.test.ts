@@ -45,6 +45,11 @@ async function harness(planRange = true) {
     compactCalls: 0,
     nativeCalls: 0,
     failArchive: false,
+    failUsage: false,
+    usage: { context: { window: 200000 } } as Awaited<
+      ReturnType<Host["session"]["usage"]>
+    >,
+    usageArgs: [] as unknown[],
     pauseApply: undefined as
       | { entered(): void; wait: Promise<void> }
       | undefined,
@@ -75,7 +80,11 @@ async function harness(planRange = true) {
       id: async () => state.sessionId,
       cwd: async () => resolve("."),
       messages: async () => state.messages,
-      usage: async () => ({ context: { window: 200000 } }),
+      usage: async (args) => {
+        state.usageArgs.push(args);
+        if (state.failUsage) throw new Error("usage unavailable");
+        return state.usage;
+      },
       compact: async () => {
         state.compactCalls++;
         const result = await dispatch("session.compact", {
@@ -174,6 +183,104 @@ async function harness(planRange = true) {
   expect(state.compactCalls).toBe(0);
   return { dispatch, state, id, root };
 }
+
+test.each([
+  [200000, undefined, undefined, 139999, false],
+  [200000, undefined, undefined, 140000, true],
+  [1000000, undefined, undefined, 199999, false],
+  [1000000, undefined, undefined, 200000, true],
+  [200000, 100000, undefined, 69999, false],
+  [200000, 100000, undefined, 70000, true],
+  [200000, 100000, 60000, 41999, false],
+  [200000, 100000, 60000, 42000, true],
+  [undefined, undefined, undefined, 55999, false],
+  [undefined, undefined, undefined, 56000, true],
+])(
+  "size nudge window=%s raw=%s auto=%s tokens=%s due=%s",
+  async (window, rawMaxTokens, autoCompactThreshold, tokens, due) => {
+    const { dispatch, state } = await harness(false);
+    state.usage = {
+      context: {
+        window,
+        tokens,
+        breakdown: rawMaxTokens
+          ? { rawMaxTokens, autoCompactThreshold }
+          : undefined,
+      },
+    };
+    const reply = await dispatch("prompt.submit", {
+      text: "Continue current work",
+      origin: { kind: "composer" },
+      context: ["Existing context"],
+      wait: false,
+    });
+    expect(reply.text).toBe("Continue current work");
+    expect(reply.context).toEqual(
+      due
+        ? ["Existing context", expect.stringContaining("percy_index")]
+        : ["Existing context"],
+    );
+    expect(state.usageArgs.at(-1)).toEqual({ breakdown: "summary" });
+    expect(state.compactCalls).toBe(0);
+  },
+);
+
+test("nudges defer queued input, tolerate unknown usage, throttle by 50k and reset on lifecycle changes", async () => {
+  const { dispatch, state } = await harness(false);
+  const prompt = {
+    text: "User priority",
+    wait: false,
+    origin: { kind: "composer" },
+  };
+  state.usage = { context: { window: 200000, tokens: 140000 } };
+  expect(
+    (await dispatch("prompt.submit", { ...prompt, turnId: "running" })).context,
+  ).toBeUndefined();
+  expect(
+    (await dispatch("prompt.submit", { ...prompt, wait: true })).context,
+  ).toBeUndefined();
+  expect(
+    (await dispatch("prompt.submit", { ...prompt, origin: { kind: "plugin" } }))
+      .context,
+  ).toBeUndefined();
+  expect((await dispatch("prompt.submit", prompt)).context).toEqual([
+    expect.stringContaining("140000"),
+  ]);
+  state.usage.context!.tokens = 189999;
+  expect((await dispatch("prompt.submit", prompt)).context).toBeUndefined();
+  state.usage.context!.tokens = 190000;
+  expect((await dispatch("prompt.submit", prompt)).context).toHaveLength(1);
+  state.failUsage = true;
+  expect((await dispatch("prompt.submit", prompt)).text).toBe(prompt.text);
+  state.failUsage = false;
+  state.usage = { context: { window: 200000 } };
+  expect((await dispatch("prompt.submit", prompt)).context).toBeUndefined();
+  state.usage.context!.tokens = Number.NaN;
+  expect((await dispatch("prompt.submit", prompt)).context).toBeUndefined();
+  await dispatch("classic.SessionStart", { source: "clear" });
+  state.usage.context!.tokens = 140000;
+  expect((await dispatch("prompt.submit", prompt)).context).toHaveLength(1);
+  expect(state.compactCalls).toBe(0);
+});
+
+test("an observed installed edit rearms a size nudge without another 50k growth", async () => {
+  const { dispatch, state } = await harness();
+  const prompt = {
+    text: "Continue",
+    wait: false,
+    origin: { kind: "composer" },
+  };
+  state.usage = { context: { window: 200000, tokens: 140000 } };
+  expect((await dispatch("prompt.submit", prompt)).context).toHaveLength(1);
+  await dispatch("command.run", { command: "percy-apply", args: "" });
+  await dispatch("turn.complete", { turnId: "apply" });
+  // Preparation alone does not rearm: only a later history observation does.
+  expect((await dispatch("prompt.submit", prompt)).context).toBeUndefined();
+  await dispatch("turn.complete", { turnId: "observe" });
+  expect((await dispatch("prompt.submit", prompt)).context).toHaveLength(1);
+  await dispatch("turn.complete", { turnId: "observe-again" });
+  expect((await dispatch("prompt.submit", prompt)).context).toBeUndefined();
+});
 
 test("trim batches rebuild only result rows while retaining fresh call and tail handles", async () => {
   const { dispatch, state } = await harness(false);

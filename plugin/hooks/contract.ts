@@ -12,6 +12,14 @@ export interface Message {
   handle?: string;
 }
 interface Events {
+  "prompt.submit": {
+    text: string;
+    origin: { kind: string };
+    context?: readonly string[];
+    turnId?: string;
+    wait: boolean;
+    [key: string]: unknown;
+  };
   "session.start": Record<string, unknown>;
   "session.end": { reason: string; sessionId: string; resume: { id: string } };
   "classic.SessionStart": {
@@ -35,7 +43,13 @@ export interface Host {
     id(): Promise<string>;
     cwd(): Promise<string>;
     messages(): Promise<Message[]>;
-    usage(): Promise<{ context?: { window?: number } | null }>;
+    usage(args?: { breakdown: "summary" }): Promise<{
+      context?: {
+        window?: number;
+        tokens?: number;
+        breakdown?: { rawMaxTokens?: number; autoCompactThreshold?: number };
+      } | null;
+    }>;
     compact(args: {
       instructions: string;
     }): Promise<{ messages?: readonly Message[]; skip?: string }>;

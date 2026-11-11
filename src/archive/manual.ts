@@ -366,7 +366,8 @@ function executeCommand(store: Store, request: Request): object {
     }
     store.reconciled();
   }
-  if (request.command === "reconcile") return { ok: true };
+  if (request.command === "reconcile")
+    return { ok: true, lastOutcome: lastOutcome(store) };
   if (request.command === "index") {
     const s = snapshot(store, messages, request.window);
     store.write("index.json", s);

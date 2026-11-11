@@ -1,19 +1,7 @@
-# TypeScript Scaffold library
+# claude-percy tooling scaffold
 
-Install this package with your package manager:
+This directory contains compiled version-only scaffold code. It is not a usable compaction plugin and is not published.
 
-```sh
-corepack pnpm add <your-package-name>
-```
+`node dist/cli.js --version` prints the build version. The library exports `version`. No archive, recall, or compaction API exists yet.
 
-Use its dependency-free library API:
-
-```ts
-import { example } from "<your-package-name>";
-
-example(21); // 42
-```
-
-This package contains only compiled library JavaScript, declarations, and source
-maps. It does not include application runtime dependencies or application
-commands.
+The research and proposed architecture live in `docs/research/` and `docs/architecture/` in the source repository. Implementation waits for Vedang's design review. Do not load the offline capability probe into a real Claude Code session.

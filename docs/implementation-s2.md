@@ -1,10 +1,10 @@
-# S2 checkpoint: scope ownership and private transactions
+# S2 implementation and checkpoints
 
-S2 is in progress. This checkpoint contains the first storage layer only. It does not complete the S2 acceptance criteria. Do not install or load this candidate into a live session.
+The S2 offline implementation is complete and awaits Jeeves review. Do not install or load this candidate into a live session. The initial checkpoint below records the storage-only state at `980f11a9`. The attempt 2 sections supersede that checkpoint's outstanding-work list.
 
 The delegated issue is `jeevesroot-2k4d.3` in the Jeeves ledger. Do not edit that ledger. S1 ends at `57d22f8a`, after Jeeves accepted the implementation for review. This worker continued on a fresh jj change without creating a branch.
 
-## Implemented at this checkpoint
+## Initial checkpoint: storage layer
 
 Every helper command now takes an exclusive transaction lock before it reads or changes mutable scope state. The lock publishes a complete private owner record through an atomic hard link. A live lock holder rejects a competing helper. A dead holder can be reclaimed behind a separate exclusive recovery gate.
 
@@ -77,6 +77,24 @@ The adapter keeps the prior scope identity until release completes. A new scope 
 The installed validator requires helpers that receive `$` to be declared at module scope. The lifecycle implementation uses module-level functions with an explicit per-registration state object to meet that contract. The first implementation used nested helpers and failed installed validation. That rejected shape was removed rather than bypassed.
 
 Four lifecycle regressions first failed because leases stayed active and resumed preparations lacked observations. Tests now cover clear, resume and fork isolation, plus reset of armed intent. They cover resumed uncertainty with exact recall and later observation of an installed replacement. They also cover an in-flight response across clear. `make format`, `make check`, `make test` (38 tests), `pnpm run build`, and `make plugin-test` pass. The installed suite still has two transport tests. Its catalog icon warning remains. Logs use `.cache/s2-review/lifecycle-*.log`. Natural host event delivery and real resume persistence remain live gates. Retention is still outstanding.
+
+## Attempt 2: retention and final offline proof
+
+Lifecycle startup now runs a local `prune` command before it reconciles the current scope. The default is 30 inactive days, with no setting. A clean release records the inactivity start. If pruning detects a dead active host, it first records inactivity at the detection time. It then waits the full 30 days. This avoids treating a months-old active claim as months of inactivity. The worker reported this conservative choice to Jeeves before implementation.
+
+Pruning visits only direct names that match Percy's scope-ID format inside its archive root. The command refuses caller-supplied target paths. Each candidate takes the same writer lock as helper transactions. Live hosts, busy or abandoned recovery locks, pending plans and unresolved preparations are skipped. Before deletion, pruning checks the entire candidate for symlinks, foreign owners, hard links and special files. It never follows a candidate outside the archive.
+
+A private `expired.json` record stores the scope, source count, reason, pruning time and completion state. Pruning writes that record before deleting evidence. It retains the scope directory, owner record and transaction-lock path. This prevents competing helpers from acquiring locks in different directory instances. A crash during deletion leaves an incomplete record. Writes stay disabled until a later prune finishes the same cleanup. A completed record remains after deletion. Recall of a missing scoped handle reports `archived evidence expired after 30 days`. New observations can populate the scope again.
+
+`src/archive/files.ts` now owns the shared private filesystem operations for active storage and inactive retention. Its paths cannot escape the supplied scope root. Newly created directory chains are flushed once, so a durable source does not depend on an unflushed parent entry. Existing directories add no repeated flush. Ordinary archive files still use private temporary writes, file flushes, atomic rename and directory flushes. These checks are not a sandbox against hostile same-user processes.
+
+The retention suite covers both sides of the 30-day threshold, old active leases, real host death, busy writers, pending/prepared/uncertain/observed intent, and exact expiry errors. Boundary tests refuse out-of-root scope, directory and file symlinks, plus a multiply linked file. Their outside bytes and modes stay unchanged, and no expiry record is written for a refused candidate. Four more SIGKILL cases cover the expiry temporary file, committed incomplete marker, partial deletion, and committed completion marker. The first retention run failed because the prune operation did not exist. Exact failure-code assertions prevent unrelated generic failures from satisfying the boundary tests.
+
+Final validation passed `make format`, `make check`, `pnpm run build`, and `make plugin-test`. The installed validator reports only the catalog icon warning. Both installed transport tests pass. Ten consecutive final `make test` runs each passed 56 tests across five files. Their unit-suite durations were 19.05–20.31 seconds. An eleventh run passed alongside `make check` at 19.83 seconds. No test deadline or pagination fixture changed. The property selector remains empty.
+
+The final latency sample compared 25 real commands per operation. S1 status/capture averaged 64.1/74.8 ms. Final S2 status/capture averaged 72.6/82.5 ms. Parent identity lookup averaged 1.76 ms. The first sample at `980f11a9` was 87.8/96.6 ms. These local samples support the product repair, not a general performance guarantee.
+
+Logs are `.cache/s2-review/final-test-01.log` through `final-test-10.log`, `final-concurrent-{check,test}.log`, and `final-{format,check,build,plugin,timing}.log`. Earlier red and focused logs remain beside them. The code remains offline-only. Real host parenting, natural lifecycle delivery, provider acceptance and extension-off resume remain live proof gates. No S3 work, model calls, installation, configuration changes or push occurred.
 
 ## Scope constraints
 

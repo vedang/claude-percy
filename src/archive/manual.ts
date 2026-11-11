@@ -14,6 +14,7 @@ import {
   reconcile,
   unresolved,
 } from "./reconcile.ts";
+import { prune } from "./retention.ts";
 import { hash, Store } from "./store.ts";
 
 interface Snapshot {
@@ -218,7 +219,23 @@ function renderNote(plan: Plan): string {
 export function execute(request: Request): object {
   if (request.schema !== 1) throw new Error("unsupported_schema");
   const store = new Store(request.scope);
+  if (request.command === "prune") {
+    if (
+      Object.keys(request).some(
+        (key) => !["schema", "scope", "command"].includes(key),
+      )
+    )
+      throw new Error("invalid_prune_request");
+    return prune(store);
+  }
   return store.transaction(() => {
+    if (
+      store.has("expired.json") &&
+      !store.read<{ complete: boolean }>("expired.json").complete
+    )
+      throw new Error(
+        request.command === "read" ? "evidence_expired" : "pruning_required",
+      );
     store.claim();
     return executeCommand(store, request);
   });

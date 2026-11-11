@@ -1,8 +1,8 @@
 # claude-percy
 
-claude-percy has an S1 implementation for manual selective compaction in Claude Code. Compaction replaces older history with a shorter note. Percy keeps captured originals in a local archive so the model can recall exact evidence later.
+claude-percy implements manual selective compaction in Claude Code, with S2 archive safety. Compaction replaces older history with a shorter note. Percy keeps captured originals in a local archive so the model can recall exact evidence later.
 
-S1 passes offline tests. It is not approved for live use or installation. No live Claude session, paid model call, configuration change, or installation ran during this work. Locks, crash recovery, lifecycle handling, retention, and purge remain S2 work. Token savings and better task results are not measured.
+The implementation passes offline tests and awaits review. It is not approved for live use or installation. No live Claude session, paid model call, configuration change, or installation ran during this work. Token savings and better task results are not measured.
 
 ## Manual flow
 
@@ -12,11 +12,23 @@ The model calls `percy_index` to get stable source IDs, eligibility reasons, and
 
 The user command `/percy-apply` arms one request. It says that the request applies at the end of the next turn. A separate `turn.complete` handler requests compaction without starting a model turn. New user input or unrelated tool work invalidates the plan. Without a valid plan, Percy delegates to native compaction. The installed offline runner tests this dispatch. Natural event delivery still needs separate live approval and proof.
 
-At the compaction boundary, Percy keeps untouched messages through fresh engine handles. These handles identify whole messages inside that event. Percy archives every affected original before it returns a replacement. `/percy-status` distinguishes a pending plan from a prepared replacement. Neither state proves that the host installed the replacement.
+At the compaction boundary, Percy keeps untouched messages through fresh engine handles. These handles identify whole messages inside that event. Percy archives every affected original before it returns a replacement. `/percy-status` distinguishes a pending plan, a prepared replacement, and a later observation of host history. A prepared replacement alone does not prove installation. A later matching history prefix records `installed` or `not_installed`. A mismatch records `uncertain` and disables selective work. Exact recall and native compaction remain available.
 
 The model calls `percy_recall` with an archive ID to recover exact captured text. It can also search with a literal query. Read and search results include continuation cursors for more output. Percy does not promise recovery of unobserved history, images, or hidden reasoning.
 
 The helper detects its archive location from the operating system. It uses `$XDG_STATE_HOME/claude-percy` or `~/.local/state/claude-percy`. It needs no plugin configuration. Tests keep all archive data under this repository's ignored `.cache/tests` directory.
+
+## Archive safety and retention
+
+Each archive scope binds one session ID to one project directory. Percy records the host PID and its local process start stamp. A competing live host cannot use that scope. A short exclusive lock protects each helper transaction. A dead writer's lock can be reclaimed behind a separate recovery gate. A reused PID or an abandoned recovery gate fails closed. The local process stamp is not a globally unique identity.
+
+Percy never replays a prepared replacement. After a host change, fresh history must reconcile saved intent before a pending plan can be used. Clear, resume and fork release the old scope and reset armed requests. An in-flight old response cannot return a selective replacement in a new scope. Forked history does not inherit archive coverage or source IDs.
+
+Archive directories use mode 0700 and files use mode 0600. Percy refuses symlinks, foreign ownership and multiply linked state files. These checks protect the archive from accidental traversal. They are not a sandbox against a hostile process running as the same OS user.
+
+At session lifecycle starts, Percy prunes evidence after 30 inactive days. A clean session end starts the inactivity period. If Percy detects a dead host without a clean session end, the full inactivity period starts at detection. Live hosts, busy transactions, pending plans and unresolved preparations are not pruned. Unresolved intent can therefore retain evidence beyond 30 days.
+
+Pruning accepts no filesystem target from a caller. It stays inside Percy's archive root and uses the same scope lock as a writer. It keeps a small private expiry record with the scope, source count, reason and time. It keeps the scope directory so the lock path stays stable. Missing old handles in an expired scope report `archived evidence expired after 30 days`. New observed evidence can use that scope again. Interrupted pruning blocks writes until a later lifecycle start completes cleanup.
 
 ## Local development
 
@@ -38,4 +50,4 @@ make plugin-test
 
 ## Design and evidence
 
-Read [S1 decisions and limitations](docs/implementation-s1.md) and the [verification record](docs/research/verification.md). The original [study](docs/research/study.md), [extension-point inventory](docs/research/claude-code-extension-points.md), and [architecture guide](docs/architecture/README.md) explain the design. The architecture proposal predates S1. Its S1 correction records the installed host constraints.
+Read [S1 decisions and limitations](docs/implementation-s1.md), the [S2 implementation and checkpoints](docs/implementation-s2.md), and the [verification record](docs/research/verification.md). The original [study](docs/research/study.md), [extension-point inventory](docs/research/claude-code-extension-points.md), and [architecture guide](docs/architecture/README.md) explain the design. The architecture proposal predates S1. Its S1 correction records the installed host constraints.

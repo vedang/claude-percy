@@ -74,6 +74,24 @@ Ten consecutive full unit runs each passed all 16 tests. The recall test took 1.
 
 Local logs and JSON reports remain under ignored `.cache/s1-review`. Files named `baseline-*` record review runs before the fixture change. Files named `fixed-sequential-1` through `fixed-sequential-10` record the ten consecutive runs. Files named `fixed-load-*` record the concurrent run. `utf8-mutation.log` records the deliberate decoder regression. These results reduce the timing risk but do not prove the cause of the unrecorded original failure.
 
+## S2 implementation evidence (2026-11-11)
+
+S2 adds host ownership, short writer locks, reconciliation of prepared replacements, lifecycle isolation, private filesystem checks and 30-day inactive retention. The implementation remains offline-only and awaits review. See `docs/implementation-s2.md` for the chronological checkpoints and decisions.
+
+Jeeves reproduced a five-second timeout in the escaped-preview test three times at `980f11a9`. The worker measured 25 real helper processes per operation before and after that storage change. Mean status latency rose from 59.6 to 87.8 ms. Capture rose from 69.2 to 96.6 ms. Parent identity lookup averaged 1.53 ms, so it did not explain most of the increase.
+
+The repair removes disk flushes for temporary process locks and repeated writes of unchanged active leases. Atomic hard links still publish complete lock records. Archive evidence still uses durable writes. New private directories also flush their parent entries once. The original test deadline and pagination fixture remain unchanged.
+
+After the latency repair alone, ten consecutive `make test` runs passed all 21 tests. Another run passed alongside `make check`. After the complete S2 implementation, ten more consecutive `make test` runs passed all 56 tests across five files. Final unit-suite durations were 19.05–20.31 seconds. Another final run passed alongside `make check` at 19.83 seconds. A fresh final latency sample averaged 72.6 ms for status and 82.5 ms for capture. Its S1 comparison averaged 64.1/74.8 ms. These are local timing samples, not a general performance guarantee.
+
+Real helper tests now kill ordinary Node fixtures after actual file flushes and commits. The matrix covers sources, pending plans, plan consumption, preparation receipts, host-edit state and observation records. A prepared plan never replays after consumption. Fresh ordered history prefixes classify installation, non-installation and uncertainty. Uncertainty blocks selective work but leaves exact read/search available. Real parent processes prove exclusion of a live competing host and fresh-history checks after host death.
+
+Adapter tests cover clear, resume and fork scope isolation, lease release, reset of armed intent, and an in-flight old response across clear. They also prove later observation of a replacement through the supplied host boundary. The installed validator requires module-level functions for helpers that receive `$`. The adapter follows that restriction. These tests do not prove natural event delivery inside a live conversation.
+
+Retention tests exercise 29- and 31-day inactivity, old active leases, a real dead host, busy writers and unresolved intent. They refuse caller-supplied paths and out-of-root scope, directory and file symlinks. They also refuse hard-linked files. Outside bytes and permissions stay unchanged. SIGKILL cases cover incomplete expiry records, partial deletion and completed deletion. Expired recall reports `archived evidence expired after 30 days`. Private expiry records retain the scope, reason, count and time.
+
+Final `make format`, `make check`, `pnpm run build` and `make plugin-test` pass. The installed suite passes both transport tests on Claude Code 2.1.322. The catalog icon warning remains. The property selector is empty and supplies no product proof. Logs remain under ignored `.cache/s2-review/`, including `final-test-01.log` through `final-test-10.log` and `final-concurrent-{check,test}.log`.
+
 ## Not performed
 
 No Claude conversation, paid API call, live compaction, resume test, local plugin installation, settings edit, push, remote operation, or publication occurred. No native/Percy comparison ran. The design gives a paired continuity protocol and labels missing offline baselines instead of inventing native summaries.

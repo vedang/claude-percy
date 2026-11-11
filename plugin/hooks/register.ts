@@ -97,6 +97,8 @@ async function open($: Host, state: State): Promise<void> {
     if (!released.ok) throw new Error("scope_release_failed");
   }
   state.scope = await currentScope($);
+  const pruned = await run($, state, "prune");
+  if (!pruned.ok) await warn($);
   state.enabled = true;
   await observe($, state);
 }

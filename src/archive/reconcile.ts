@@ -1,5 +1,6 @@
 import { canonical, type Message } from "../projection/index.ts";
-import { hash, type Store } from "./store.ts";
+import type { ArchiveFiles } from "./files.ts";
+import { hash } from "./store.ts";
 
 export interface Receipt {
   planId: string;
@@ -16,13 +17,13 @@ interface Observation {
   outcome: "installed" | "not_installed" | "uncertain";
 }
 
-function receipts(store: Store): Receipt[] {
+function receipts(store: ArchiveFiles): Receipt[] {
   return store
     .names("receipts")
     .map((name) => store.read<Receipt>(`receipts/${name}`));
 }
 
-export function lastOutcome(store: Store): Receipt | Observation | null {
+export function lastOutcome(store: ArchiveFiles): Receipt | Observation | null {
   const latest = receipts(store)
     .sort((a, b) => a.preparedAt.localeCompare(b.preparedAt))
     .at(-1);
@@ -31,7 +32,7 @@ export function lastOutcome(store: Store): Receipt | Observation | null {
   return store.has(name) ? store.read<Observation>(name) : latest;
 }
 
-export function unresolved(store: Store): boolean {
+export function unresolved(store: ArchiveFiles): boolean {
   return receipts(store).some((receipt) => {
     const name = `observations/${receipt.planId}.json`;
     return (
@@ -40,7 +41,7 @@ export function unresolved(store: Store): boolean {
   });
 }
 
-export function reconcile(store: Store, messages: Message[]): boolean {
+export function reconcile(store: ArchiveFiles, messages: Message[]): boolean {
   const hashes = messages.map((message) => hash(canonical(message)));
   const matches = (prefix: string[]) =>
     prefix.length > 0 &&

@@ -15,6 +15,8 @@ try {
   const reason = error instanceof Error ? error.message : "archive_error";
   // Never echo input, raw filesystem errors, or transcript text on failure.
   const code = /^[a-z_]+$/.test(reason) ? reason : "archive_io_error";
-  process.stdout.write(`${JSON.stringify({ ok: false, code })}\n`);
+  process.stdout.write(
+    `${JSON.stringify({ ok: false, code, ...(code === "evidence_expired" ? { message: "archived evidence expired after 30 days" } : {}) })}\n`,
+  );
   process.exitCode = 1;
 }

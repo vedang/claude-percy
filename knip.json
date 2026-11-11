@@ -4,6 +4,7 @@
     "src/index.ts",
     "src/cli.ts",
     "src/archive-cli.ts",
+    "plugin/hooks/register.ts",
     "scripts/release.mjs",
     "scripts/render_excalidraw.mjs",
     "vitest.unit.config.ts",
@@ -13,6 +14,7 @@
   ],
   "project": [
     "src/**/*.ts",
+    "plugin/hooks/**/*.ts",
     "tests/**/*.ts",
     "scripts/**/*.mjs",
     "*.config.ts"

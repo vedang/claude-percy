@@ -6,7 +6,7 @@
   "packageManager": "pnpm@12.4.1",
   "private": true,
   "scripts": {
-    "build": "tsc -p tsconfig.lib.json && node scripts/stage-library.mjs",
+    "build": "tsc -p tsconfig.lib.json && node scripts/stage-library.mjs && node scripts/stage-plugin.mjs",
     "dev": "tsc --watch --noEmit",
     "test": "vitest run --config vitest.config.ts",
     "test:coverage": "vitest run --coverage --config vitest.default.config.ts"

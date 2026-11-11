@@ -1,0 +1,9 @@
+{
+  "name": "percy",
+  "version": "0.1.0",
+  "description": "Manual selective text-range compaction with local durable recall; S1 offline candidate, not approved for live installation",
+  "author": {
+    "name": "Vedang Manerikar"
+  },
+  "license": "UNLICENSED"
+}

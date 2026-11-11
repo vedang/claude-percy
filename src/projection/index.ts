@@ -44,8 +44,7 @@ export function stable(value: unknown): string {
 
 function planningTool(name: string): boolean {
   return (
-    name === "mcp__claude-percy__percy_index" ||
-    name === "mcp__claude-percy__percy_plan"
+    name === "mcp__percy__percy_index" || name === "mcp__percy__percy_plan"
   );
 }
 

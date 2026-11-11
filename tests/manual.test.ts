@@ -133,7 +133,7 @@ describe("manual archive-to-projection round trip", () => {
     const id = index.rows[0].id;
     const use = {
       tool_use_id: "plan-call",
-      tool: "mcp__claude-percy__percy_plan",
+      tool: "mcp__percy__percy_plan",
       input: {},
     };
     const planning = { role: "assistant", text: "", toolUses: [use] };

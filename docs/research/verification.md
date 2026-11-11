@@ -106,6 +106,22 @@ Ten consecutive `make test` commands each passed all 82 tests. Unit-suite durati
 
 A benchmark used 25 real Node helper invocations per command before and after S3. Mean status latency changed from 67.1 to 68.1 ms. Mean capture latency changed from 76.3 to 76.8 ms. Logs remain at `.cache/s3-review/before-timing.log` and `.cache/s3-review/after-timing.log`. These local samples do not establish large-history planning performance.
 
+## S4 offline comparison evidence (2026-11-11)
+
+S4 adds `make evaluate`, a scanner for recorded native compaction, and three synthetic development cases. See [S4 implementation](../implementation-s4.md) and [the generated report](offline-comparison.md).
+
+The scanner found 26 automatic native boundaries and no manual `/compact` boundaries. Two lack a later recorded continuation request. The report pairs the remaining 24 prefixes with their recorded native summaries and preserved segments. Jeeves approved the automatic baseline after the worker reported the distinction. No native summary was invented.
+
+Real-session Percy runs use one deterministic batch of eligible tool-result trims. All 18,073 captured real-session originals round-trip exactly through public recall. Three synthetic cases add 18 exact round trips. The real prefixes contain 2,584 unsupported visible rows without recall handles.
+
+A fixed sampling rule selects 152 earlier commands, paths, and error first-lines. Percy retains or can recall all 152. Native projections contain 11 literally. These are text-availability counts, not semantic accuracy or task-continuity scores. Native transcript rereads are not measured.
+
+One Percy batch retains far more visible context than native automatic compaction. Both arms use the same character estimate. The report counts planning, exhaustive recall, archive bytes, and actual adapter descriptions. Cache usage, model continuation, native summarization cost, and total billing remain unavailable. No cost or quality improvement is claimed.
+
+`make format` and `make check` pass. Four `make test` runs each pass all 84 tests across six files. `pnpm run build` and `make plugin-test` also pass. The installed suite passes three offline tests on Claude Code 2.1.322. Its catalog icon warning remains. The property selector remains empty. The new tests cover evaluator accounting and transcript extraction, not another copy of product protocol tests. `make evaluate` completes end to end on the frozen corpus. One earlier supervised invocation reached a 600-second tool limit. A fresh invocation completed with a 1,200-second limit. No product timeout changed.
+
+Private data and logs stay under ignored `.cache/evaluation/`. The report contains only counts, metrics, build versions, and hashes. Hidden reasoning and unsupported payloads never enter the extracted text. No `~/.claude` file changed.
+
 ## Not performed
 
-No Claude conversation, paid API call, live compaction, resume test, local plugin installation, settings edit, push, remote operation, or publication occurred. No native/Percy comparison ran. The design gives a paired continuity protocol and labels missing offline baselines instead of inventing native summaries.
+No Claude conversation, paid API call, live compaction, resume test, local plugin installation, configuration edit, push, remote operation, or publication occurred. The S4 comparison is structural and offline. Model-written planning, forbidden-action behavior, equal-budget task continuation, and manual native snapshots remain separate approval-bound work.

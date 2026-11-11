@@ -2,7 +2,7 @@
 
 claude-percy implements selective compaction in Claude Code, with archived tool-output trims and size nudges. Compaction replaces older history with a shorter note. Percy keeps captured originals in a local archive so the model can recall exact evidence later.
 
-The implementation passes offline tests and awaits review. It is not approved for live use or installation. No live Claude session, paid model call, configuration change, or installation ran during this work. Token savings and better task results are not measured.
+The implementation passes offline tests and awaits review. It is not approved for live use or installation. No live Claude session, paid model call, configuration change, or installation ran during this work. The offline comparison measures visible context estimates and exact retrieval. Billed-token savings and better task results are not measured.
 
 ## Manual flow
 
@@ -56,6 +56,14 @@ make plugin-test
 
 `make probe` retains the independent research probe. Never load `docs/research/probe` into a live session. Its deliberately incomplete handler removes a message without an archive.
 
+## Offline comparison
+
+Run `make evaluate` to compare Percy with recorded native automatic compaction. The first run reads local Claude transcripts under `~/.claude/projects/`. It freezes the extracted corpus under ignored `.cache/evaluation/`. Later runs reuse that corpus. No model call or live Claude session runs.
+
+The target writes only counts and metrics to [the comparison report](docs/research/offline-comparison.md). All extracted text and archives stay in the private cache. Do not commit or publish that cache. A full run uses real disk operations and can take more than ten minutes.
+
+For a synthetic run without transcript access, run `node --experimental-strip-types scripts/evaluate.ts --fixture-only`. Its outputs stay in the cache. Read [S4 decisions and limits](docs/implementation-s4.md) before interpreting either run. Evidence availability is not task quality. The recorded baseline is automatic compaction, not manual `/compact`.
+
 ## Design and evidence
 
-Read [S1 decisions and limitations](docs/implementation-s1.md), the [S2 implementation and checkpoints](docs/implementation-s2.md), [S3 decisions and evidence](docs/implementation-s3.md), and the [verification record](docs/research/verification.md). The original [study](docs/research/study.md), [extension-point inventory](docs/research/claude-code-extension-points.md), and [architecture guide](docs/architecture/README.md) explain the design. The architecture proposal predates S1. Its S1 correction records the installed host constraints.
+Read [S1 decisions and limitations](docs/implementation-s1.md), the [S2 implementation and checkpoints](docs/implementation-s2.md), [S3 decisions and evidence](docs/implementation-s3.md), [S4 comparison](docs/implementation-s4.md), and the [verification record](docs/research/verification.md). The original [study](docs/research/study.md), [extension-point inventory](docs/research/claude-code-extension-points.md), and [architecture guide](docs/architecture/README.md) explain the design. The architecture proposal predates S1. Its S1 correction records the installed host constraints.

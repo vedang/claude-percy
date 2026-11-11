@@ -94,7 +94,7 @@ test("installed command dispatch reaches the separate compaction handler; planni
     isAborted: false,
     usage: null,
   });
-  expect(commands).toEqual(["plan", "status"]);
+  expect(commands).toEqual(["plan", "status", "reconcile"]);
   // The offline kit dispatches plugin compact() arguments without constructing
   // an engine transcript. Check the real replacement contract separately.
   expect(nativeCalls).toBe(1);
@@ -102,7 +102,7 @@ test("installed command dispatch reaches the separate compaction handler; planni
     trigger: "manual",
     messages: [{ role: "assistant", text: "old", toolUses: [] }],
   });
-  expect(commands).toEqual(["plan", "status", "apply"]);
+  expect(commands).toEqual(["plan", "status", "reconcile", "apply"]);
   expect(boundary.messages[0].text).toBe("transport note");
   expect(nativeCalls).toBe(1);
 });

@@ -7,15 +7,21 @@ interface Reply {
   replacement?: { from: number; to: number; text: string };
 }
 
+interface Scope {
+  sessionId: string;
+  project: string;
+}
+
+async function currentScope($: Host): Promise<Scope> {
+  return { sessionId: await $.session.id(), project: await $.session.cwd() };
+}
+
 async function helper(
   $: Host,
   command: string,
-  data: object = {},
+  data: object,
+  scope: Scope,
 ): Promise<Reply> {
-  const scope = {
-    sessionId: await $.session.id(),
-    project: await $.session.cwd(),
-  };
   const result = await $.process.run(
     ["node", `${$.plugin.root}/helper/archive-cli.js`],
     {
@@ -45,11 +51,93 @@ async function warn($: Host): Promise<void> {
   }
 }
 
+interface State {
+  enabled: boolean;
+  applying: boolean;
+  armed: boolean;
+  outcome: string;
+  scope?: Scope;
+  generation: number;
+}
+
+function reset(state: State): void {
+  state.generation++;
+  state.armed = false;
+  state.applying = false;
+  state.outcome = "No selective application requested.";
+}
+
+async function run(
+  $: Host,
+  state: State,
+  command: string,
+  data: object = {},
+): Promise<Reply> {
+  state.scope ??= await currentScope($);
+  return helper($, command, data, state.scope);
+}
+
+async function observe($: Host, state: State): Promise<void> {
+  const reply = await run($, state, "reconcile", {
+    messages: await $.session.messages(),
+  });
+  if (!reply.ok) {
+    state.enabled = false;
+    state.outcome =
+      "Percy reconciliation uncertain; selective work disabled. Exact recall remains available.";
+    await warn($);
+  }
+}
+
+async function open($: Host, state: State): Promise<void> {
+  reset(state);
+  state.enabled = false;
+  if (state.scope) {
+    const released = await helper($, "release", {}, state.scope);
+    if (!released.ok) throw new Error("scope_release_failed");
+  }
+  state.scope = await currentScope($);
+  state.enabled = true;
+  await observe($, state);
+}
+
 export function register(on: On): void {
-  let enabled = true;
-  let applying = false;
-  let armed = false;
-  let outcome = "No selective application requested.";
+  const state: State = {
+    enabled: true,
+    applying: false,
+    armed: false,
+    outcome: "No selective application requested.",
+    generation: 0,
+  };
+
+  on("classic.SessionStart", async ($, e, next) => {
+    const result = await next(e);
+    if (!e.agent_id) await open($, state);
+    return result;
+  }).catch(async ($, e, next) => {
+    reset(state);
+    state.enabled = false;
+    await warn($);
+    return next(e);
+  });
+
+  on("session.end", async ($, e, next) => {
+    reset(state);
+    state.enabled = false;
+    const ending = state.scope ?? {
+      sessionId: e.sessionId,
+      project: await $.session.cwd(),
+    };
+    const released = await helper($, "release", {}, ending);
+    if (!released.ok) await warn($);
+    state.scope = undefined;
+    return next(e);
+  }).catch(async ($, e, next) => {
+    reset(state);
+    state.enabled = false;
+    await warn($);
+    return next(e);
+  });
 
   on("session.start", async ($, e, next) => {
     await $.tool.register({
@@ -99,33 +187,34 @@ export function register(on: On): void {
       description:
         "Show Percy archive coverage and pending plan; no model call",
     });
+    await open($, state);
     return next(e);
   }).catch(async ($, e, next) => {
-    enabled = false;
+    state.enabled = false;
     await warn($);
     return next(e);
   });
 
   on("session.append", async ($, e, next) => {
     const stored = await next(e);
-    if (!e.agentId && enabled) {
+    if (!e.agentId && state.enabled) {
       try {
         const actual = stored as { uuid?: string; message?: object };
         if (!actual?.uuid || !actual.message) throw new Error("unobserved_row");
-        const captured = await helper($, "capture", {
+        const captured = await run($, state, "capture", {
           uuid: actual.uuid,
           door: e.door,
           message: actual.message,
         });
         if (!captured.ok) throw new Error("capture_failed");
       } catch {
-        enabled = false;
+        state.enabled = false;
         await warn($);
       }
     }
     return stored;
   }).catch(async ($, e, next) => {
-    enabled = false;
+    state.enabled = false;
     await warn($);
     return next(e);
   });
@@ -139,18 +228,23 @@ export function register(on: On): void {
       ].includes(e.tool)
     )
       return next(e);
-    if (e.agentId || !enabled)
+    if (e.agentId || (!state.enabled && e.tool !== "mcp__percy__percy_recall"))
       return {
         result: JSON.stringify({ ok: false, code: "unavailable_scope" }),
       };
     let reply: Reply;
     try {
       if (e.tool === "mcp__percy__percy_recall")
-        reply = await helper($, typeof e.id === "string" ? "read" : "search", {
-          id: e.id,
-          query: e.query,
-          cursor: e.cursor,
-        });
+        reply = await run(
+          $,
+          state,
+          typeof e.id === "string" ? "read" : "search",
+          {
+            id: e.id,
+            query: e.query,
+            cursor: e.cursor,
+          },
+        );
       else {
         const messages = await $.session.messages();
         let window: number | undefined;
@@ -159,8 +253,9 @@ export function register(on: On): void {
         } catch {
           /* estimates use the conservative default */
         }
-        reply = await helper(
+        reply = await run(
           $,
+          state,
           e.tool === "mcp__percy__percy_index" ? "index" : "plan",
           {
             messages,
@@ -183,9 +278,9 @@ export function register(on: On): void {
 
   on("command.run", { command: "percy-status" }, async ($) => ({
     text: JSON.stringify({
-      archive: await helper($, "status"),
-      armed,
-      outcome,
+      archive: await run($, state, "status"),
+      armed: state.armed,
+      outcome: state.outcome,
     }),
   })).catch(async () => ({
     text: "Percy archive unavailable. Native compaction remains enabled.",
@@ -194,21 +289,21 @@ export function register(on: On): void {
   // Installed 2.1.322 forbids compact() inside command.run: that hook holds
   // the turn. Arm here and request the boundary from turn.complete instead.
   on("command.run", { command: "percy-apply" }, async ($) => {
-    if (!enabled || applying)
+    if (!state.enabled || state.applying)
       return {
         text: "Percy unavailable or already applying; no selective edit requested.",
       };
-    const status = (await helper($, "status")) as Reply & {
+    const status = (await run($, state, "status")) as Reply & {
       pendingPlan?: string | null;
     };
     if (!status.ok || !status.pendingPlan)
       return { text: "No pending Percy plan. Use native /compact as needed." };
-    armed = true;
+    state.armed = true;
     return {
       text: "Percy armed once. It applies at the end of the next turn, only if the plan is still valid. No model turn was started. New user input or unrelated tool work invalidates the plan; native compaction remains available.",
     };
   }).catch(async () => {
-    applying = false;
+    state.applying = false;
     return {
       text: "Percy application failed; host installation is unconfirmed. Native compaction remains enabled.",
     };
@@ -216,25 +311,35 @@ export function register(on: On): void {
 
   on("turn.complete", async ($, e, next) => {
     const result = await next(e);
-    if (!armed || e.agentId || !enabled || applying) return result;
-    armed = false;
-    applying = true;
-    outcome = "Selective plan not prepared.";
+    if (e.agentId || !state.enabled || state.applying) return result;
+    if (!state.armed) {
+      try {
+        await observe($, state);
+      } catch {
+        state.enabled = false;
+        await warn($);
+      }
+      return result;
+    }
+    state.armed = false;
+    state.applying = true;
+    const started = state.generation;
+    state.outcome = "Selective plan not prepared.";
     try {
       await $.session.compact({
         instructions:
           "Apply the prepared Percy plan only if it is still valid.",
       });
-      await $.ui.toast(outcome);
+      await $.ui.toast(state.outcome);
     } catch {
       await warn($);
     } finally {
-      applying = false;
+      if (state.generation === started) state.applying = false;
     }
     return result;
   }).catch(async ($, e, next) => {
-    armed = false;
-    applying = false;
+    state.armed = false;
+    state.applying = false;
     await warn($);
     return next(e);
   });
@@ -243,21 +348,23 @@ export function register(on: On): void {
     if (
       e.agentId ||
       e.trigger === "precompute" ||
-      !enabled ||
+      !state.enabled ||
       !Array.isArray(e.messages)
     )
       return next(e);
-    armed = false;
+    state.armed = false;
+    const started = state.generation;
     let reply: Reply;
     try {
-      reply = await helper($, "apply", { messages: e.messages });
+      reply = await run($, state, "apply", { messages: e.messages });
+      if (state.generation !== started) return next(e);
     } catch {
-      outcome = "Percy archive failed; delegated to native compaction.";
+      state.outcome = "Percy archive failed; delegated to native compaction.";
       await warn($);
       return next(e);
     }
     if (!reply.ok || !reply.replacement) {
-      outcome = `Percy ${reply.code ?? "invalid_plan"}; delegated to native compaction.`;
+      state.outcome = `Percy ${reply.code ?? "invalid_plan"}; delegated to native compaction.`;
       if (reply.code !== "no_plan") await warn($);
       return next(e);
     }
@@ -271,11 +378,11 @@ export function register(on: On): void {
       typeof text !== "string" ||
       e.messages.some((m, i) => (i < from || i > to) && !m.handle)
     ) {
-      outcome =
+      state.outcome =
         "Percy invalid replacement or missing retained handles; delegated to native compaction.";
       return next(e);
     }
-    outcome =
+    state.outcome =
       "Percy replacement prepared; host installation is unconfirmed. Originals remain available through percy_recall.";
     return {
       messages: [
@@ -285,7 +392,7 @@ export function register(on: On): void {
       ],
     };
   }).catch(async ($, e, next) => {
-    outcome = "Percy failed; delegated to native compaction.";
+    state.outcome = "Percy failed; delegated to native compaction.";
     await warn($);
     return next(e);
   });

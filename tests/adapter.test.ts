@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, expect, test } from "vitest";
 import type { Host } from "../plugin/hooks/contract.ts";
@@ -35,9 +41,13 @@ async function harness() {
   };
   register(on as never);
   const state = {
+    sessionId: "adapter-session",
     compactCalls: 0,
     nativeCalls: 0,
     failArchive: false,
+    pauseApply: undefined as
+      | { entered(): void; wait: Promise<void> }
+      | undefined,
     messages: [
       {
         role: "assistant",
@@ -62,7 +72,7 @@ async function harness() {
   const host: Host = {
     plugin: { root: resolve("plugin") },
     session: {
-      id: async () => "adapter-session",
+      id: async () => state.sessionId,
       cwd: async () => resolve("."),
       messages: async () => state.messages,
       usage: async () => ({ context: { window: 200000 } }),
@@ -96,6 +106,10 @@ async function harness() {
             env: { ...process.env, XDG_STATE_HOME: root },
           },
         );
+        if (JSON.parse(init.stdin).command === "apply" && state.pauseApply) {
+          state.pauseApply.entered();
+          await state.pauseApply.wait;
+        }
         return {
           exitCode: child.status ?? 1,
           stdout: child.stdout,
@@ -121,6 +135,11 @@ async function harness() {
     };
     return next(0, input);
   }
+  await dispatch("session.start", {
+    cwd: resolve("."),
+    surface: null,
+    isInteractive: false,
+  });
   for (const [i, m] of state.messages.entries())
     await dispatch("session.append", {
       uuid: `source-${i}`,
@@ -152,7 +171,7 @@ async function harness() {
   );
   expect(plan.ok).toBe(true);
   expect(state.compactCalls).toBe(0);
-  return { dispatch, state, id };
+  return { dispatch, state, id, root };
 }
 
 test("production adapter plans without compaction, then applies once at the next turn boundary and recalls from the real helper", async () => {
@@ -166,6 +185,13 @@ test("production adapter plans without compaction, then applies once at the next
   await dispatch("turn.complete", { turnId: "done" });
   await dispatch("turn.complete", { turnId: "another" });
   expect(state.compactCalls).toBe(1);
+  const status = await dispatch("command.run", {
+    command: "percy-status",
+    args: "",
+  });
+  expect(JSON.parse(String(status.text)).archive.lastOutcome.outcome).toBe(
+    "installed",
+  );
   expect(state.nativeCalls).toBe(0);
   expect(state.messages).toHaveLength(3);
   expect(state.messages[0].text).toContain("Percy note");
@@ -183,6 +209,129 @@ test("production adapter plans without compaction, then applies once at the next
     messages: state.messages,
   });
   expect(state.nativeCalls).toBe(1);
+});
+
+test.each(["resume", "clear", "fork"])(
+  "%s releases the old scope and resets an armed request without inheriting old originals",
+  async (source) => {
+    const { dispatch, state, id, root } = await harness();
+    const oldScope = id.slice(0, 24);
+    await dispatch("command.run", { command: "percy-apply", args: "" });
+    await dispatch("session.end", {
+      reason: source === "fork" ? "resume" : source,
+      sessionId: state.sessionId,
+      resume: { id: state.sessionId },
+    });
+    const owner = JSON.parse(
+      readFileSync(
+        resolve(root, "claude-percy", oldScope, "owner.json"),
+        "utf8",
+      ),
+    );
+    expect(owner.active).toBe(false);
+    state.sessionId = `new-${source}`;
+    if (source === "clear") state.messages = [];
+    await dispatch("classic.SessionStart", { source });
+    await dispatch("turn.complete", { turnId: "new-session" });
+    expect(state.compactCalls).toBe(0);
+    const index = JSON.parse(
+      String(
+        (await dispatch("tool.call", { tool: "mcp__percy__percy_index" }))
+          .result,
+      ),
+    );
+    expect(index.ok).toBe(true);
+    expect(index.scopeId).not.toBe(oldScope);
+    expect(
+      index.rows.every((row: { id: string | null }) => row.id === null),
+    ).toBe(true);
+    expect(
+      readdirSync(resolve(root, "claude-percy", index.scopeId, "sources")),
+    ).toEqual([]);
+    const recall = JSON.parse(
+      String(
+        (await dispatch("tool.call", { tool: "mcp__percy__percy_recall", id }))
+          .result,
+      ),
+    );
+    expect(recall.code).toBe("cross_scope_or_invalid_id");
+  },
+);
+
+test("an uncertain resumed preparation disables selective work but leaves exact recall available", async () => {
+  const { dispatch, state, id } = await harness();
+  await dispatch("command.run", { command: "percy-apply", args: "" });
+  await dispatch("turn.complete", { turnId: "apply" });
+  await dispatch("session.end", {
+    reason: "resume",
+    sessionId: state.sessionId,
+    resume: { id: state.sessionId },
+  });
+  state.messages[0].text = "different resumed prefix";
+  await dispatch("classic.SessionStart", { source: "resume" });
+  const status = await dispatch("command.run", {
+    command: "percy-status",
+    args: "",
+  });
+  expect(JSON.parse(String(status.text)).archive.lastOutcome.outcome).toBe(
+    "uncertain",
+  );
+  const index = JSON.parse(
+    String(
+      (await dispatch("tool.call", { tool: "mcp__percy__percy_index" })).result,
+    ),
+  );
+  expect(index.ok).toBe(false);
+  const recalled = JSON.parse(
+    String(
+      (await dispatch("tool.call", { tool: "mcp__percy__percy_recall", id }))
+        .result,
+    ),
+  );
+  expect(recalled.text).toContain("rg 'needle-713' src\n");
+  await dispatch("session.compact", {
+    trigger: "auto",
+    messages: state.messages,
+  });
+  expect(state.nativeCalls).toBe(1);
+});
+
+test("a lifecycle transition cannot return a replacement prepared by an in-flight old scope", async () => {
+  const { dispatch, state } = await harness();
+  let entered!: () => void;
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  state.pauseApply = {
+    entered,
+    wait: new Promise<void>((resolve) => {
+      release = resolve;
+    }),
+  };
+  await dispatch("command.run", { command: "percy-apply", args: "" });
+  const turn = dispatch("turn.complete", { turnId: "old-scope" });
+  await ready;
+  await dispatch("session.end", {
+    reason: "clear",
+    sessionId: state.sessionId,
+    resume: { id: state.sessionId },
+  });
+  state.sessionId = "after-inflight-clear";
+  state.messages = [];
+  await dispatch("classic.SessionStart", { source: "clear" });
+  const apply = await dispatch("command.run", {
+    command: "percy-apply",
+    args: "",
+  });
+  expect(apply.text).toContain("No pending Percy plan");
+  release();
+  await turn;
+  expect(
+    state.messages.some((message) => message.text.includes("Percy note")),
+  ).toBe(false);
+  await dispatch("turn.complete", { turnId: "new-scope" });
+  expect(state.compactCalls).toBe(1);
 });
 
 test.each(["stale", "archive"])(

@@ -13,6 +13,11 @@ interface Message {
 }
 interface Events {
   "session.start": Record<string, unknown>;
+  "session.end": { reason: string; sessionId: string; resume: { id: string } };
+  "classic.SessionStart": {
+    source: "startup" | "resume" | "clear" | "compact" | "fork";
+    agent_id?: string;
+  };
   "turn.complete": { agentId?: string; [key: string]: unknown };
   "session.append": {
     uuid: string;

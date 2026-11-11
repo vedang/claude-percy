@@ -68,6 +68,16 @@ The crash fixture wraps existing storage writes and real file flushes in a separ
 
 The first reconciliation tests failed against the preceding product because `reconcile` was unknown and no observations existed. After implementation, `make format`, `make check` and `make test` pass with 33 tests across four files. The property selector remains empty. Logs are `.cache/s2-review/reconcile-{red,green,format,check,test}.log`. Lifecycle and retention remain outstanding.
 
+## Attempt 2: lifecycle adapter
+
+The adapter now opens and reconciles its archive at module startup and each main-session `classic.SessionStart`. The public contract lists startup, resume, clear, compact and fork sources. The adapter does not assume that mod `session.start` repeats on those transitions. `session.end` releases the ending scope before it delegates. Each transition resets armed and applying state. A generation check prevents an in-flight old helper response from returning a selective replacement after a transition.
+
+The adapter keeps the prior scope identity until release completes. A new scope does not inherit source IDs or pending plans from the previous one. A fork's inherited host text remains unobserved in its new archive. Fresh history reconciles preparations on startup and on later unarmed turn boundaries. The adapter does not treat a returned replacement as an observation. Uncertainty disables selective work but does not disable the recall tool or native compaction.
+
+The installed validator requires helpers that receive `$` to be declared at module scope. The lifecycle implementation uses module-level functions with an explicit per-registration state object to meet that contract. The first implementation used nested helpers and failed installed validation. That rejected shape was removed rather than bypassed.
+
+Four lifecycle regressions first failed because leases stayed active and resumed preparations lacked observations. Tests now cover clear, resume and fork isolation, plus reset of armed intent. They cover resumed uncertainty with exact recall and later observation of an installed replacement. They also cover an in-flight response across clear. `make format`, `make check`, `make test` (38 tests), `pnpm run build`, and `make plugin-test` pass. The installed suite still has two transport tests. Its catalog icon warning remains. Logs use `.cache/s2-review/lifecycle-*.log`. Natural host event delivery and real resume persistence remain live gates. Retention is still outstanding.
+
 ## Scope constraints
 
 Continue offline only. No paid calls, live Claude sessions, `~/.claude` changes, plugin installation, dependency installation, push, or S3 work. Do not start other agents or drive Rex. The coordinator owns the Jeeves ledger.

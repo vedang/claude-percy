@@ -1,0 +1,276 @@
+import { spawnSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
+import { resolve } from "node:path";
+import { afterEach, describe, expect, test } from "vitest";
+
+const roots: string[] = [];
+function harness() {
+  mkdirSync(".cache/tests", { recursive: true });
+  const root = mkdtempSync(resolve(".cache/tests/s1-"));
+  roots.push(root);
+  const scope = { sessionId: "manual-test", project: resolve(".") };
+  function call(command: string, data: object = {}, state = root) {
+    const child = spawnSync(
+      process.execPath,
+      ["--experimental-strip-types", "src/archive-cli.ts"],
+      {
+        cwd: resolve("."),
+        env: { ...process.env, XDG_STATE_HOME: state },
+        input: JSON.stringify({ schema: 1, scope, command, ...data }),
+        encoding: "utf8",
+      },
+    );
+    if (!child.stdout) throw new Error(child.stderr);
+    return JSON.parse(child.stdout);
+  }
+  const old = {
+    role: "assistant",
+    text: `Completed investigation. Exact command: printf 'café\\n'\n${"Evidence line.\n".repeat(80)}`,
+    toolUses: [],
+  };
+  const other = {
+    role: "assistant",
+    text: "Other completed findings.\n".repeat(100),
+    toolUses: [],
+  };
+  const tail = {
+    role: "assistant",
+    text: "Active task\n".repeat(12000),
+    toolUses: [],
+  };
+  const messages = [old, other, tail];
+  messages.forEach((m, i) => {
+    call("capture", {
+      uuid: `row-${i}`,
+      message: {
+        type: "assistant",
+        role: m.role,
+        content: [{ type: "text", text: m.text }],
+      },
+      door: "response",
+    });
+  });
+  return { root, scope, call, messages, old };
+}
+afterEach(() => {
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true });
+});
+
+describe("manual archive-to-projection round trip", () => {
+  test("archives before preparing, consumes once, and recalls the exact old command after replacement", () => {
+    const h = harness();
+    const index = h.call("index", { messages: h.messages, window: 200000 });
+    expect(index.ok).toBe(true);
+    const id = index.rows[0].id;
+    const prepared = h.call("plan", {
+      messages: h.messages,
+      digest: index.digest,
+      from: id,
+      to: id,
+      note: "Investigation complete; recall originals for exact commands.",
+    });
+    expect(prepared.ok).toBe(true);
+    const applied = h.call("apply", { messages: h.messages });
+    expect(applied.ok).toBe(true);
+    expect(applied.replacement).toMatchObject({ from: 0, to: 0 });
+    expect(applied.replacement.text).toContain(id);
+    expect(h.call("read", { id }).text).toBe(h.old.text);
+    expect(h.call("apply", { messages: h.messages }).code).toBe("no_plan");
+    const scopeDir = resolve(h.root, "claude-percy", index.scopeId);
+    expect(readdirSync(resolve(scopeDir, "receipts"))).toHaveLength(1);
+    expect(
+      readFileSync(resolve(scopeDir, "sources", `${id}.json`), "utf8"),
+    ).toContain("printf");
+  });
+
+  test.each(["prefix", "human", "tool"])(
+    "rejects %s changes rather than replacing fresh work",
+    (change) => {
+      const h = harness();
+      const index = h.call("index", { messages: h.messages });
+      const id = index.rows[0].id;
+      expect(
+        h.call("plan", {
+          messages: h.messages,
+          digest: index.digest,
+          from: id,
+          to: id,
+          note: "Completed.",
+        }).ok,
+      ).toBe(true);
+      const messages = structuredClone(h.messages);
+      if (change === "prefix") messages[0].text += "changed";
+      else
+        messages.push(
+          change === "human"
+            ? { role: "user", text: "New correction", toolUses: [] }
+            : ({
+                role: "assistant",
+                text: "",
+                toolUses: [
+                  {
+                    tool_use_id: "new",
+                    tool: "Bash",
+                    input: { command: "pwd" },
+                  },
+                ],
+              } as never),
+        );
+      expect(h.call("apply", { messages }).code).toBe("stale_projection");
+    },
+  );
+
+  test("allows only observed Percy planning cycles and a final text reply after the indexed prefix", () => {
+    const h = harness();
+    const index = h.call("index", { messages: h.messages });
+    const id = index.rows[0].id;
+    const use = {
+      tool_use_id: "plan-call",
+      tool: "mcp__claude-percy__percy_plan",
+      input: {},
+    };
+    const planning = { role: "assistant", text: "", toolUses: [use] };
+    h.call("capture", {
+      uuid: "planning",
+      message: {
+        type: "assistant",
+        role: "assistant",
+        content: [
+          { type: "tool_use", id: use.tool_use_id, name: use.tool, input: {} },
+        ],
+      },
+      door: "response",
+    });
+    const messages = [...h.messages, planning];
+    expect(
+      h.call("plan", {
+        messages,
+        digest: index.digest,
+        from: id,
+        to: id,
+        note: "Done.",
+      }).ok,
+    ).toBe(true);
+    const final = { role: "assistant", text: "Ready to apply.", toolUses: [] };
+    h.call("capture", {
+      uuid: "final",
+      message: {
+        type: "assistant",
+        role: "assistant",
+        content: [{ type: "text", text: final.text }],
+      },
+      door: "response",
+    });
+    expect(h.call("apply", { messages: [...messages, final] }).ok).toBe(true);
+  });
+
+  test("a missing durable original prevents any selective replacement", () => {
+    const h = harness();
+    const index = h.call("index", { messages: h.messages });
+    const id = index.rows[0].id;
+    expect(
+      h.call("plan", {
+        messages: h.messages,
+        digest: index.digest,
+        from: id,
+        to: id,
+        note: "Done.",
+      }).ok,
+    ).toBe(true);
+    rmSync(
+      resolve(h.root, "claude-percy", index.scopeId, "sources", `${id}.json`),
+    );
+    expect(h.call("apply", { messages: h.messages }).ok).toBe(false);
+  });
+
+  test("refuses split tool cycles, protected users, recent rows and unobserved text", () => {
+    const h = harness();
+    const use = {
+      tool_use_id: "cmd",
+      tool: "Bash",
+      input: { command: "printf exact-713" },
+    };
+    const call = { role: "assistant", text: "", toolUses: [use] };
+    const result = {
+      role: "user",
+      text: "",
+      toolUses: [],
+      toolResults: [{ tool_use_id: "cmd", text: "exact-713\n".repeat(100) }],
+    };
+    h.call("capture", {
+      uuid: "cmd",
+      message: {
+        type: "assistant",
+        role: "assistant",
+        content: [
+          { type: "tool_use", id: "cmd", name: "Bash", input: use.input },
+        ],
+      },
+      door: "response",
+    });
+    h.call("capture", {
+      uuid: "result",
+      message: {
+        type: "user",
+        role: "user",
+        content: [
+          {
+            type: "tool_result",
+            tool_use_id: "cmd",
+            content: "exact-713\n".repeat(100),
+          },
+        ],
+      },
+      door: "tool-result",
+    });
+    const messages = [call, result, ...h.messages];
+    const index = h.call("index", { messages });
+    const first = index.rows[0].id;
+    expect(
+      h.call("plan", {
+        messages,
+        digest: index.digest,
+        from: first,
+        to: first,
+        note: "Done.",
+      }).errors,
+    ).toContain("split_tool_cycle");
+    expect(
+      h.call("plan", {
+        messages,
+        digest: index.digest,
+        from: first,
+        to: index.rows[1].id,
+        note: "Done.",
+      }).ok,
+    ).toBe(true);
+    expect(index.rows.at(-1).reasons).toContain("recent");
+    const unknown = h.call("index", {
+      messages: [
+        { role: "assistant", text: "not observed", toolUses: [] },
+        ...h.messages,
+      ],
+    });
+    expect(unknown.rows[0].reasons).toContain("unobserved_or_ambiguous");
+    const user = { role: "user", text: "Never deploy", toolUses: [] };
+    h.call("capture", {
+      uuid: "user",
+      message: {
+        type: "user",
+        role: "user",
+        content: [{ type: "text", text: user.text }],
+      },
+      door: "prompt",
+    });
+    expect(
+      h.call("index", { messages: [user, ...h.messages] }).rows[0].reasons,
+    ).toContain("protected");
+  });
+});

@@ -3,6 +3,7 @@
   "entry": [
     "src/index.ts",
     "src/cli.ts",
+    "src/archive-cli.ts",
     "scripts/release.mjs",
     "scripts/render_excalidraw.mjs",
     "vitest.unit.config.ts",

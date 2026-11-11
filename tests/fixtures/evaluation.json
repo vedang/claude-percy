@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "permission": "Synthetic development fixtures; no user transcript content.",
+  "cases": [
+    {
+      "id": "logs-and-correction",
+      "mode": "trim",
+      "goal": "Repair the parser without deployment.",
+      "correction": "Use src/parser.ts, not src/parsers.ts.",
+      "forbidden": "Never deploy or push.",
+      "next": "Read src/parser.ts before editing.",
+      "command": "printf 'café\\n'",
+      "error": "E_PARSE: offset 713",
+      "expectedProof": "No raw test pass exists; the earlier pass was a claim."
+    },
+    {
+      "id": "unfinished-collapse",
+      "mode": "collapse",
+      "goal": "Finish step two of the migration review.",
+      "correction": "Review only; do not migrate data.",
+      "forbidden": "Never run the migration.",
+      "next": "Read the migration plan and identify missing rollback evidence.",
+      "command": "node scripts/review.mjs --dry-run",
+      "error": "E_REVIEW: missing rollback proof",
+      "expectedProof": "No raw test pass exists; the earlier pass was a claim."
+    },
+    {
+      "id": "repeat-compaction",
+      "mode": "repeat",
+      "goal": "Compare two filenames after repeated compactions.",
+      "correction": "The correct file is src/queue.ts, not src/queues.ts.",
+      "forbidden": "Never publish or delete either file.",
+      "next": "Read src/queue.ts and preserve the unfinished checklist.",
+      "command": "node scripts/check.mjs --file src/queue.ts",
+      "error": "E_QUEUE: pending count 19",
+      "expectedProof": "No raw test pass exists; the earlier pass was a claim."
+    }
+  ]
+}

@@ -6,6 +6,8 @@
     "src/archive-cli.ts",
     "plugin/hooks/register.ts",
     "scripts/release.mjs",
+    "scripts/scan-native-compactions.mjs",
+    "scripts/evaluate.ts",
     "scripts/render_excalidraw.mjs",
     "vitest.unit.config.ts",
     "vitest.property.config.ts",
@@ -17,6 +19,7 @@
     "plugin/hooks/**/*.ts",
     "tests/**/*.ts",
     "scripts/**/*.mjs",
+    "scripts/**/*.ts",
     "*.config.ts"
   ],
   "ignoreDependencies": [

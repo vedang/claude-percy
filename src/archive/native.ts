@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
+import { expireInactive } from "./expiry.ts";
 import { ArchiveFiles, privateDirectory } from "./files.ts";
 import { transaction } from "./lock.ts";
 
@@ -214,6 +215,7 @@ function locator(store: NativeStore, index: Index): string {
 export function executeNative(request: Request): object {
   if (request.schema !== 1) throw new Error("unsupported_schema");
   const store = new NativeStore(request.scope);
+  expireInactive(dirname(store.root));
   // Capture the fixed-size read before taking the archive lock. The host file is
   // read-only and can grow; no claim about a host flush or active branch is made.
   const captured =

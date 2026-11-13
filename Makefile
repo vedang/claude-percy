@@ -6,7 +6,7 @@ SHELL := /bin/bash
 PNPM := pnpm --store-dir "$(CURDIR)/.cache/pnpm/store"
 VERSION_SCRIPT := scripts/release.mjs
 
-.PHONY: help doctor init check-deps check-format check-lint check-types check-knip check-jscpd check-tagref check audit-deps format test-unit test-property test-integration test-llm test test-all test-coverage build ci dev clean clean-cache infra-build infra-up infra-down infra-logs infra-down-clean migrate migrate-rollback migrate-status migrate-create deploy deploy-npm version major minor release upgrade-deps probe plugin-test diagrams docs evaluate
+.PHONY: help doctor init check-deps check-format check-lint check-types check-knip check-jscpd check-tagref check audit-deps format test-unit test-property test-integration test-llm test test-all test-coverage build ci dev clean clean-cache infra-build infra-up infra-down infra-logs infra-down-clean migrate migrate-rollback migrate-status migrate-create deploy deploy-npm version major minor release upgrade-deps probe plugin-test diagrams docs
 help: ## Show scaffold workflow targets
 	@awk '/^[a-zA-Z0-9_-]+:.*##/ { printf "%-20s %s\n", substr($$1, 1, length($$1)-1), substr($$0, index($$0, "##") + 3) }' $(MAKEFILE_LIST)
 doctor: ## Diagnose host prerequisites
@@ -46,7 +46,7 @@ test-all: ## Run all existing Vitest tests; no model calls exist
 	@$(PNPM) exec vitest run --config vitest.config.ts
 test-coverage: ## Report scaffold coverage, not product acceptance
 	@$(PNPM) exec vitest run --coverage --config vitest.default.config.ts
-build: check test ## Compile and stage the Node helper for the S1 mod
+build: check test ## Compile and stage the native archive helper
 	@$(PNPM) run build
 ci: check test audit-deps ## Run checks, tests, and online advisory audit
 dev: ## Watch TypeScript checks; no server
@@ -68,7 +68,7 @@ release: ## Reserved name; no release authorized in this task
 	@echo 'Release is not authorized in this design task.' >&2; exit 2
 upgrade-deps: ## Deliberately update dependencies; requires lockfile write permission
 	@$(PNPM) update --latest
-plugin-test: ## Validate and test the S1 mod offline; no session or model
+plugin-test: ## Validate and test recall transport offline; no session or model
 	@claude --version
 	@claude plugin validate plugin
 	@claude plugin test plugin
@@ -76,9 +76,6 @@ probe: ## Check the installed Claude middleware contract without a session or mo
 	@claude --version
 	@claude plugin validate docs/research/probe
 	@claude plugin test docs/research/probe
-evaluate: ## Scan local native snapshots and run offline structural comparison; no models
-	@node scripts/scan-native-compactions.mjs
-	@node --experimental-strip-types scripts/evaluate.ts
 diagrams: ## Regenerate scenes and render PNGs in isolated headless Chrome
 	@python3 scripts/architecture_diagrams.py --force
 	@node scripts/render_excalidraw.mjs docs/architecture/diagrams/*.excalidraw

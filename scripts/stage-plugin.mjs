@@ -1,7 +1,8 @@
-import { cpSync, mkdirSync } from "node:fs";
+import { cpSync, mkdirSync, rmSync } from "node:fs";
 
-// The Node helper is a separate process, not imported into the mod sandbox.
+// Staging must not leave obsolete helpers available in a loaded plugin.
+rmSync("plugin/helper", { recursive: true, force: true });
 mkdirSync("plugin/helper", { recursive: true });
-for (const name of ["archive-cli.js", "archive", "projection"]) {
+for (const name of ["native-cli.js", "archive"]) {
   cpSync(`dist/${name}`, `plugin/helper/${name}`, { recursive: true });
 }

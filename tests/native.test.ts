@@ -1,9 +1,13 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { resolve } from "node:path";
@@ -44,6 +48,135 @@ function setup() {
 }
 
 describe("native archive public helper boundary", () => {
+  it("expires 30-day inactive archives, reports expiry, and permits fresh capture", () => {
+    const s = setup();
+    s.save([s.row("u1", "old evidence")]);
+    const captured = s.call({ command: "capture", transcriptPath: s.path });
+    const id = s.call({ command: "recall" }).matches[0].id;
+    const root = `${s.root}/claude-percy/native-v1/${captured.scopeId}`;
+    writeFileSync(
+      `${root}/access.json`,
+      JSON.stringify({
+        at: new Date(Date.now() - 29 * 86400000).toISOString(),
+      }),
+    );
+    expect(s.call({ command: "recall", id }).text).toBe("old evidence");
+    writeFileSync(
+      `${root}/access.json`,
+      JSON.stringify({
+        at: new Date(Date.now() - 31 * 86400000).toISOString(),
+      }),
+    );
+    expect(s.call({ command: "status" }).count).toBe(0);
+    expect(s.call({ command: "recall", id })).toMatchObject({
+      ok: false,
+      code: "evidence_expired",
+    });
+    expect(
+      JSON.parse(readFileSync(`${root}/expired.json`, "utf8")),
+    ).toMatchObject({
+      complete: true,
+      reason: "30 days without archive access",
+    });
+    s.save([s.row("new", "fresh evidence")]);
+    expect(s.call({ command: "capture", transcriptPath: s.path }).count).toBe(
+      1,
+    );
+    expect(s.call({ command: "recall", query: "fresh" }).matches).toHaveLength(
+      1,
+    );
+  });
+
+  it("keeps private modes and refuses symlink state before retention deletes anything", () => {
+    const s = setup();
+    s.save([s.row("u1", "private evidence")]);
+    const captured = s.call({ command: "capture", transcriptPath: s.path });
+    const id = s.call({ command: "recall" }).matches[0].id;
+    const root = `${s.root}/claude-percy/native-v1/${captured.scopeId}`;
+    expect(lstatSync(root).mode & 0o777).toBe(0o700);
+    const path = `${root}/sources/${id}.json`;
+    expect(lstatSync(path).mode & 0o777).toBe(0o600);
+    const outside = `${s.root}/outside.txt`;
+    writeFileSync(outside, "DO NOT TOUCH");
+    unlinkSync(path);
+    symlinkSync(outside, path);
+    writeFileSync(
+      `${root}/access.json`,
+      JSON.stringify({ at: new Date(0).toISOString() }),
+    );
+    expect(s.call({ command: "status" })).toMatchObject({
+      ok: false,
+      code: "symlink_state_path",
+    });
+    expect(readFileSync(outside, "utf8")).toBe("DO NOT TOUCH");
+  });
+
+  it("excludes a live writer and reclaims its lock after actual process death", async () => {
+    const s = setup();
+    s.save([s.row("u1", "safe")]);
+    const captured = s.call({ command: "capture", transcriptPath: s.path });
+    const root = `${s.root}/claude-percy/native-v1/${captured.scopeId}`;
+    const child = spawn(
+      process.execPath,
+      [
+        "--experimental-strip-types",
+        "tests/support/archive-lock-holder.mjs",
+        root,
+      ],
+      { stdio: ["ignore", "pipe", "pipe"] },
+    );
+    try {
+      await once(child.stdout, "data");
+      expect(s.call({ command: "recall" })).toMatchObject({
+        ok: false,
+        code: "transaction_busy",
+      });
+    } finally {
+      child.kill("SIGKILL");
+      await once(child, "exit");
+    }
+    expect(s.call({ command: "recall" }).matches).toHaveLength(1);
+  });
+
+  it.each([
+    "sources:temporary",
+    "sources/",
+    "index.json:temporary",
+    "index.json",
+  ])(
+    "recovers a process killed at durable boundary %s without publishing missing originals",
+    (boundary) => {
+      const s = setup();
+      s.save([s.row("u1", "surviving original")]);
+      const p = spawnSync(
+        process.execPath,
+        [
+          "--experimental-strip-types",
+          "tests/support/archive-crash.mjs",
+          boundary,
+        ],
+        {
+          encoding: "utf8",
+          input: JSON.stringify({
+            schema: 1,
+            scope: s.scope,
+            command: "capture",
+            transcriptPath: s.path,
+          }),
+          env: { ...process.env, XDG_STATE_HOME: s.root },
+        },
+      );
+      expect(p.signal).toBe("SIGKILL");
+      const catalog = s.call({ command: "recall" });
+      expect(catalog.ok).toBe(true);
+      expect(catalog.matches).toHaveLength(boundary === "index.json" ? 1 : 0);
+      expect(s.call({ command: "capture", transcriptPath: s.path }).count).toBe(
+        1,
+      );
+      const id = s.call({ command: "recall" }).matches[0].id;
+      expect(s.call({ command: "recall", id }).text).toBe("surviving original");
+    },
+  );
   it("captures immutable originals, restores a locator, and exhausts exact Unicode pages", () => {
     const s = setup();
     const original = 'original α 🦊 \\"\n'.repeat(1500) + "last";

@@ -1,7 +1,7 @@
 import fs, { readFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { ArchiveFiles } from "../../src/archive/files.ts";
-import { execute } from "../../src/archive/manual.ts";
+import { executeNative } from "../../src/archive/native.ts";
 
 // Interrupt after a real durable boundary, without a production crash hook.
 const [boundary] = process.argv.slice(2);
@@ -29,11 +29,9 @@ const write = ArchiveFiles.prototype.write;
 ArchiveFiles.prototype.write = function (name, value) {
   write.call(this, name, value);
   if (
-    boundary === "consumed"
-      ? name === "pending.json" && value.consumed === true
-      : boundary === "expired_complete"
-        ? name === "expired.json" && value.complete === true
-        : name.startsWith(boundary)
+    boundary === "expired_complete"
+      ? name === "expired.json" && value.complete === true
+      : name.startsWith(boundary)
   )
     process.kill(process.pid, "SIGKILL");
 };
@@ -45,5 +43,5 @@ if (boundary === "prune_delete") {
   };
 }
 process.stdout.write(
-  JSON.stringify(execute(JSON.parse(readFileSync(0, "utf8")))),
+  JSON.stringify(executeNative(JSON.parse(readFileSync(0, "utf8")))),
 );

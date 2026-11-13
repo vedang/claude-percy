@@ -1,12 +1,12 @@
 {
   "name": "claude-percy",
   "version": "0.1",
-  "description": "Manual selective text-range compaction with durable local recall for Claude Code",
+  "description": "Native compaction with private evidence archives and exact recall for Claude Code",
   "type": "module",
   "packageManager": "pnpm@12.4.1",
   "private": true,
   "scripts": {
-    "build": "tsc -p tsconfig.lib.json && node scripts/stage-library.mjs && node scripts/stage-plugin.mjs",
+    "build": "rm -rf dist && tsc -p tsconfig.lib.json && node scripts/stage-library.mjs && node scripts/stage-plugin.mjs",
     "dev": "tsc --watch --noEmit",
     "test": "vitest run --config vitest.config.ts",
     "test:coverage": "vitest run --coverage --config vitest.default.config.ts"

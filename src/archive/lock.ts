@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-export function alive(pid: number): boolean {
+function alive(pid: number): boolean {
   if (!Number.isSafeInteger(pid) || pid < 1)
     throw new Error("recovery_required");
   try {

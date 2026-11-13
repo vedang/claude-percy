@@ -1,0 +1,15 @@
+[
+  { "role": "assistant", "text": "", "toolUses": [], "toolResults": [] },
+  {
+    "role": "assistant",
+    "text": "",
+    "toolUses": [
+      {
+        "tool_use_id": "toolu_012PwByBf7HjyCJiwgn7CWt8",
+        "tool": "mcp__percy__percy_index",
+        "input": { "cursor": 16 }
+      }
+    ],
+    "toolResults": []
+  }
+]

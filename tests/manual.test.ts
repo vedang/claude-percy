@@ -599,7 +599,7 @@ describe("manual archive-to-projection round trip", () => {
     ).toContain("printf");
   });
 
-  test.each(["prefix", "human", "tool"])(
+  test.each(["prefix", "human", "tool", "unobserved", "empty-user"])(
     "rejects %s changes rather than replacing fresh work",
     (change) => {
       const h = harness();
@@ -618,46 +618,51 @@ describe("manual archive-to-projection round trip", () => {
       if (change === "prefix") messages[0].text += "changed";
       else
         messages.push(
-          change === "human"
-            ? { role: "user", text: "New correction", toolUses: [] }
-            : ({
-                role: "assistant",
-                text: "",
-                toolUses: [
-                  {
-                    tool_use_id: "new",
-                    tool: "Bash",
-                    input: { command: "pwd" },
-                  },
-                ],
-              } as never),
+          change === "human" || change === "empty-user"
+            ? {
+                role: "user",
+                text: change === "human" ? "New correction" : "",
+                toolUses: [],
+              }
+            : change === "unobserved"
+              ? { role: "assistant", text: "Unobserved new work", toolUses: [] }
+              : ({
+                  role: "assistant",
+                  text: "",
+                  toolUses: [
+                    {
+                      tool_use_id: "new",
+                      tool: "Bash",
+                      input: { command: "pwd" },
+                    },
+                  ],
+                } as never),
         );
       expect(h.call("apply", { messages }).code).toBe("stale_projection");
     },
   );
 
-  test("allows only observed Percy planning cycles and a final text reply after the indexed prefix", () => {
+  test("retains empty opaque assistant rows alongside observed planning cycles after the indexed prefix", () => {
     const h = harness();
     const index = h.call("index", { messages: h.messages });
     const id = index.rows[0].id;
-    const use = {
-      tool_use_id: "plan-call",
-      tool: "mcp__percy__percy_plan",
-      input: {},
-    };
-    const planning = { role: "assistant", text: "", toolUses: [use] };
-    h.call("capture", {
-      uuid: "planning",
+    // Minimized normalized rows 27–28 from the first synthetic S5 run.
+    // Hidden bytes are deliberately absent from the recorded projection.
+    const suffix = JSON.parse(
+      readFileSync("tests/fixtures/live-planning-suffix.json", "utf8"),
+    ) as import("../src/projection/index.ts").Message[];
+    const hidden = h.call("capture", {
+      uuid: "opaque-thinking",
       message: {
         type: "assistant",
         role: "assistant",
-        content: [
-          { type: "tool_use", id: use.tool_use_id, name: use.tool, input: {} },
-        ],
+        content: [{ type: "thinking", thinking: "synthetic hidden marker" }],
       },
       door: "response",
     });
-    const messages = [...h.messages, planning];
+    expect(hidden.coverage).toBe("unsupported");
+    captureProjection(h, [suffix[1]]);
+    const messages = [...h.messages, ...suffix];
     expect(
       h.call("plan", {
         messages,
@@ -677,7 +682,15 @@ describe("manual archive-to-projection round trip", () => {
       },
       door: "response",
     });
-    expect(h.call("apply", { messages: [...messages, final] }).ok).toBe(true);
+    const applied = h.call("apply", {
+      messages: [...messages, suffix[0], final],
+    });
+    expect(applied.ok).toBe(true);
+    expect(applied.replacement).toMatchObject({ from: 0, to: 0 });
+    expect(h.call("read", { id }).text).toBe(h.old.text);
+    expect(
+      h.call("search", { query: "synthetic hidden marker" }).matches,
+    ).toEqual([]);
   });
 
   test("a missing durable original prevents any selective replacement", () => {

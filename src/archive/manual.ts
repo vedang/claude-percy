@@ -189,8 +189,19 @@ function verifySuffix(
   if (!suffixAllowed(before.messages, current)) return false;
   const now = snapshot(store, current);
   return (
-    now.ids.slice(before.messages.length).every((id) => id !== null) &&
-    before.ids.every((id, i) => id === null || id === now.ids[i])
+    now.ids.slice(before.messages.length).every((id, i) => {
+      if (id !== null) return true;
+      const row = current[before.messages.length + i];
+      // The host projects thinking-only assistant rows as empty messages.
+      // Keep these opaque rows untouched, without archiving hidden bytes.
+      // Visible text, calls and results still require observed coverage.
+      return (
+        row.role === "assistant" &&
+        row.text === "" &&
+        row.toolUses.length === 0 &&
+        !row.toolResults?.length
+      );
+    }) && before.ids.every((id, i) => id === null || id === now.ids[i])
   );
 }
 

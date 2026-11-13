@@ -1,20 +1,20 @@
 # Local installation for Vedang
 
-Do not install the current candidate. The [S5 evaluation](research/live-evaluation.md) failed the installation gates on Claude Code 2.1.323. Live archive recall worked, but persistent selective compaction did not pass. Jeeves owns any later installation after an accepted verdict.
+Jeeves owns installation. The S6 candidate uses native compaction with exact archive recall. The candidate passed the [registered gates](research/live-evaluation-s6-plan.md) in the two synthetic pairs recorded in the [S6 report](research/live-evaluation-s6.md). It is eligible for Jeeves review, not already installed. Do not install on the strength of offline checks alone. S5's rejected selective-compaction path is removed.
 
-The steps below document a local installation method, not an installation that ran. The marketplace manifest example passed local validation. No marketplace was registered and no plugin was installed during S5.
+No marketplace registration, plugin installation, or manual edit to `~/.claude` ran during S6. The commands below describe a local installation method, not completed installation.
 
 ## Prerequisites and review
 
-Use Node.js 22.6 or later on PATH. The mod starts a Node helper. Building also requires this repository's existing pnpm dependencies. These steps install no dependencies, change no permission policy, and publish nothing.
+Use Node.js 22.6 or later on PATH. The command hooks and recall mod run a local Node helper. Building uses the repository's existing pnpm dependencies. Add no dependencies or permission-policy changes.
 
-Before installation, resolve the live persistence failure and prove the command-to-compaction route on Vedang's actual host. Make sure that every gate in `docs/research/live-evaluation-plan.md` passes. Review the retained local archive data and the 30-day inactive retention rule. A plugin executes with the user's authority and is not a sandbox.
+Before installation, review snapshot-only archive coverage, private-data duplication and access-based 30-day retention. Percy captures supported visible text, tool arguments and text tool results before native compaction. Asynchronous transcript writes can omit recent content. Thinking, signatures and non-text payloads are not archived. A plugin runs with the user's authority and is not a sandbox.
 
-The procedure uses a marketplace, a local catalog of plugins. The plugin ID is `percy`, and the catalog name below is `percy-local`. Keep the catalog directory after installation. A copied plugin does not automatically track edits to this repository.
+The plugin ID is `percy`, version `0.2.0`. The local catalog name below is `percy-local`. Keep its directory after installation. A copied plugin does not track later repository edits automatically.
 
 ## Build and make a local catalog
 
-Run these commands from the repository on Vedang's Mac:
+From the repository, run:
 
 ```sh
 cd /Users/vedang/src/vedang/claude-percy/claude-percy.root
@@ -27,9 +27,9 @@ pnpm run build
 make plugin-test
 ```
 
-If any required gate fails, stop before installation. The 2.1.323 validator produced existing type warnings in plugin test fixtures and an icon warning. A successful validator alone does not prove live behavior.
+If any gate fails, stop. The installed validator reports fixture type warnings and a catalog icon warning. A successful validator alone does not prove live persistence.
 
-If `.cache/local-marketplace` already exists, stop and inspect it before creating a replacement. Start with a new directory for the accepted build:
+If `.cache/local-marketplace` exists, stop and inspect it before creating a replacement. Use a new catalog directory for the accepted build:
 
 ```sh
 mkdir .cache/local-marketplace
@@ -43,11 +43,11 @@ printf '%s\n' '{
 claude plugin validate .cache/local-marketplace
 ```
 
-Make sure that the copied plugin includes `.claude-plugin/plugin.json`, `hooks/`, and `helper/archive-cli.js`. The build creates the helper under ignored `plugin/helper/`. A catalog copied from source without that build is incomplete. The local preview used `.cache/install-preview`, not the installation directory above.
+The copied plugin must include `.claude-plugin/plugin.json`, `hooks/hooks.json`, `hooks/register.ts`, executable `hooks/archive.mjs`, and `helper/native-cli.js` with its archive modules. The build creates ignored `plugin/helper/`. A source-only catalog without the helper is incomplete. Preserve the executable bit on the command-hook entry.
 
-## Register and install after approval
+## Register and install only after accepted gates
 
-These commands change Vedang's user-level Claude Code installation. Run them only after Jeeves accepts the repaired evaluation:
+These commands change Vedang's user-level installation. Only Jeeves runs them after accepting the S6 verdict:
 
 ```sh
 claude plugin marketplace add /Users/vedang/src/vedang/claude-percy/claude-percy.root/.cache/local-marketplace --scope user
@@ -55,21 +55,21 @@ claude plugin install percy@percy-local --scope user
 claude plugin list --json
 ```
 
-Restart Claude Code. Do not pass `--plugin-dir` during this activation test, because that can mask an installation failure. Open `/plugin` and make sure that `percy@percy-local` is enabled at user scope. The plugin must expose `/percy-status`, `/percy-apply`, and the `percy_index`, `percy_plan`, and `percy_recall` tools.
+Restart Claude Code without `--plugin-dir`, which can mask an installation failure. In `/plugin`, check that `percy@percy-local` is enabled at user scope. The only Percy model tool is `percy_recall`. The old index/plan tools and `/percy-apply` and `/percy-status` commands must be absent.
 
-Run `/percy-status` in a harmless synthetic session. Make sure that it returns archive status rather than an unavailable message. This proves loading only. Before use on real work, repeat the accepted synthetic selective-edit, restart, exact-recall, and disabled-plugin-resume procedure. Require an observed `installed` outcome. Do not accept a prepared receipt or a smaller boundary count as persistence proof.
+Use a harmless synthetic session to read a throwaway log, then run native `/compact`. Check that the command hook archives evidence and that the compacted context includes a short `Percy archive` locator. Restart with that session, search with `percy_recall`, then read the returned ID. Follow cursors to null and compare the original bytes. Disable the plugin and check that the native summary still resumes normally. A small boundary count alone does not prove restart behavior.
 
-Percy needs no custom configuration. When `XDG_STATE_HOME` is set, the archive root is `$XDG_STATE_HOME/claude-percy`. Otherwise, it uses `~/.local/state/claude-percy`. Do not copy the evaluation's repo-local XDG override into Vedang's normal shell. Archived tool output can contain private project data.
+No custom settings are needed. State uses `$XDG_STATE_HOME/claude-percy/native-v1` or `~/.local/state/claude-percy/native-v1`. Do not copy the evaluation's repo-local XDG override into the normal shell. The old selective archive layout is not imported or removed.
 
 ## Disable or remove
 
-To stop loading Percy without uninstalling it:
+To disable:
 
 ```sh
 claude plugin disable percy@percy-local --scope user
 ```
 
-Restart Claude Code. Make sure that the plugin is disabled in `/plugin`. To uninstall and remove the catalog declaration:
+Restart and check the disabled state in `/plugin`. Native summaries remain usable, but the recall tool is unavailable. To uninstall and remove the catalog declaration:
 
 ```sh
 claude plugin uninstall percy@percy-local --scope user
@@ -77,10 +77,10 @@ claude plugin marketplace remove percy-local --scope user
 claude plugin list --json
 ```
 
-Restart again and make sure that Percy is absent. Removing the catalog alone is not a substitute for uninstalling the plugin. The local copied catalog remains on disk until its owner removes it.
+Restart and check that Percy is absent. The copied catalog and separate archive remain on disk until their owner removes them. Removing a catalog declaration is not a substitute for uninstalling the plugin.
 
-Uninstallation does not establish deletion of Percy's separate archive root. Do not delete that root while a session needs archived evidence. Normal retention runs at Percy lifecycle startup and skips unresolved preparations. Disabling the plugin also stops that startup pruning. This document does not prescribe a broad archive deletion command.
+Archive expiry runs on helper access. It removes evidence after 30 days without access and leaves an expiry record. Session starts, capture and recall refresh access. An open but idle session can lose evidence after 30 days. Disabling Percy also stops its cleanup. Do not delete evidence while a session needs it. This guide prescribes no broad deletion command.
 
 ## Sources
 
-The installed CLI's `plugin install --help`, `plugin marketplace add --help`, `plugin disable --help`, `plugin uninstall --help`, and `plugin marketplace remove --help` define the local flags. The official [installation guide](https://code.claude.com/docs/en/plugins/install) documents local catalogs and user scope. The [marketplace reference](https://code.claude.com/docs/en/plugins/marketplace-reference) defines relative plugin sources from the catalog root. S5 exercised validation and session-only `--plugin-dir` loading, not marketplace registration or installation.
+The installed CLI's plugin help defines the local flags. The official [installation guide](https://code.claude.com/docs/en/plugins/install) covers local catalogs and user scope. The [marketplace reference](https://code.claude.com/docs/en/plugins/marketplace-reference) defines relative sources. S6 tested session-only `--plugin-dir` loading, not marketplace activation.

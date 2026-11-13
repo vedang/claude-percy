@@ -24,10 +24,18 @@ The S4 evaluator accounting test was removed with its evaluator. The independent
 
 ## Checks at this checkpoint
 
-`make format`, `make check`, `make test`, `pnpm run build`, and `make plugin-test` passed. The local suite passed 14 tests across three files. The property selector is empty. Installed recall transport passed two tests on Claude Code 2.1.323. Validation passed with seven fixture type warnings and one catalog icon warning. The build clears stale `dist` and `plugin/helper` before staging, so removed helpers cannot remain accidentally loadable.
+`make format`, `make check`, `make test`, `pnpm run build`, and `make plugin-test` passed. The local suite passed 14 tests across three files. The property selector is empty. Installed recall transport passed two tests on Claude Code 2.1.323. Validation passed with two fixture type warnings and one catalog icon warning. The build clears stale `dist` and `plugin/helper` before staging, so removed helpers cannot remain accidentally loadable.
 
-Logs: `.cache/live-s6/{format,check,test,build,plugin}.log`. Probe spend: USD 0.023982, three completed processes, no unresolved reservation. No installation, ~/.claude settings edit, dependency addition, push or publication occurred.
+Logs: `.cache/live-s6/{format,check,test,build,plugin}.log`. Probe spend: USD 0.023982, three completed processes, no unresolved reservation. No installation, ~/.claude configuration edit, dependency addition, push or publication occurred.
 
-## Remaining work
+## Completed live evaluation and final proof
 
-Update design source and diagrams, run paired S6 live evaluation with the frozen gates, write `docs/research/live-evaluation-s6.md`, and update `docs/install.md`. Run final gates and commit evidence. Keep the worker open for coordinator review and leave a fresh empty jj change.
+`81dc24a5` replaced the adapter and removed the obsolete selective path. `97448f40` updated both design source pages and all six editable diagrams and PNGs. The diagram generators and renderer now run through executable shebang paths. Both self-contained HTML pages regenerate with `make docs`.
+
+The paired evaluation passed every registered gate. Percy recovered 24/24 exact details against native summary-only recall at 0/24. Sixteen returned pages matched independent transcript text, with two full originals exhausted. Coding continuations passed 2/2 in both arms. Context overhead was +247/+91 host postTokens and +800/+483 first restarted provider tokens, below the fixed +2,000 allowance. Both plugin-disabled resumes passed. No audited protocol failure, tool error or crash occurred.
+
+The full [S6 report](research/live-evaluation-s6.md) records costs, raw evidence locations and study limits. Total Claude-reported spend was USD 1.3175582 across 25 processes, including the probe. No reservation remained unresolved. Native summaries, locators and recall survived restart. The paired host did not record a duplicate resume-hook attachment. The cheap probe logged the event, and B's tool-free resume refreshed the archive access record.
+
+Four final expiry crash cases exercise temporary marker flush, incomplete marker commit, partial deletion and completion commit. They reuse the real process-kill fixture and add no production seam. Final `make format`, `make check`, `make test`, `pnpm run build` and `make plugin-test` pass. The final local suite contains 18 tests, and installed middleware passes 2/2. The property selector is empty. Two fixture type warnings and one icon warning remain.
+
+The candidate is eligible for Jeeves review and installation. The worker did not install, edit personal configuration, add dependencies, change the external ledger, push or publish. Keep the worker session open for review and leave a fresh empty jj change.

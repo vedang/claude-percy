@@ -39,12 +39,26 @@ function setup() {
       ? { stdout: p.stdout, stderr: p.stderr, status: p.status }
       : JSON.parse(p.stdout);
   };
+  const crash = (boundary: string, data: object) =>
+    spawnSync(
+      process.execPath,
+      [
+        "--experimental-strip-types",
+        "tests/support/archive-crash.mjs",
+        boundary,
+      ],
+      {
+        encoding: "utf8",
+        input: JSON.stringify({ schema: 1, scope, ...data }),
+        env: { ...process.env, XDG_STATE_HOME: root },
+      },
+    );
   const save = (rows: unknown[], tail = "") =>
     writeFileSync(
       path,
       rows.map((r) => JSON.stringify(r)).join("\n") + "\n" + tail,
     );
-  return { root, scope, path, row, call, save };
+  return { root, scope, path, row, call, save, crash };
 }
 
 describe("native archive public helper boundary", () => {
@@ -148,24 +162,10 @@ describe("native archive public helper boundary", () => {
     (boundary) => {
       const s = setup();
       s.save([s.row("u1", "surviving original")]);
-      const p = spawnSync(
-        process.execPath,
-        [
-          "--experimental-strip-types",
-          "tests/support/archive-crash.mjs",
-          boundary,
-        ],
-        {
-          encoding: "utf8",
-          input: JSON.stringify({
-            schema: 1,
-            scope: s.scope,
-            command: "capture",
-            transcriptPath: s.path,
-          }),
-          env: { ...process.env, XDG_STATE_HOME: s.root },
-        },
-      );
+      const p = s.crash(boundary, {
+        command: "capture",
+        transcriptPath: s.path,
+      });
       expect(p.signal).toBe("SIGKILL");
       const catalog = s.call({ command: "recall" });
       expect(catalog.ok).toBe(true);
@@ -177,6 +177,40 @@ describe("native archive public helper boundary", () => {
       expect(s.call({ command: "recall", id }).text).toBe("surviving original");
     },
   );
+  it.each([
+    "expired.json:temporary",
+    "expired.json",
+    "prune_delete",
+    "expired_complete",
+  ])(
+    "finishes interrupted expiry at %s before allowing new evidence",
+    (boundary) => {
+      const s = setup();
+      s.save([s.row("old", "old evidence")]);
+      const captured = s.call({ command: "capture", transcriptPath: s.path });
+      const id = s.call({ command: "recall" }).matches[0].id;
+      const root = `${s.root}/claude-percy/native-v1/${captured.scopeId}`;
+      writeFileSync(
+        `${root}/access.json`,
+        JSON.stringify({ at: new Date(0).toISOString() }),
+      );
+      expect(s.crash(boundary, { command: "status" }).signal).toBe("SIGKILL");
+      expect(s.call({ command: "status" }).count).toBe(0);
+      expect(s.call({ command: "recall", id })).toMatchObject({
+        ok: false,
+        code: "evidence_expired",
+      });
+      s.save([s.row("new", "new evidence")]);
+      expect(s.call({ command: "capture", transcriptPath: s.path }).count).toBe(
+        1,
+      );
+      const fresh = s.call({ command: "recall" }).matches[0].id;
+      expect(s.call({ command: "recall", id: fresh }).text).toBe(
+        "new evidence",
+      );
+    },
+  );
+
   it("captures immutable originals, restores a locator, and exhausts exact Unicode pages", () => {
     const s = setup();
     const original = 'original α 🦊 \\"\n'.repeat(1500) + "last";

@@ -2,7 +2,7 @@
 
 Percy keeps exact visible evidence available after Claude Code's native compaction. Claude Code still writes and resumes its own summary. Percy does not replace the conversation message list.
 
-The S6 candidate passed its [registered live gates](docs/research/live-evaluation-s6-plan.md) on two synthetic pairs. It is not installed and awaits Jeeves review. The [S6 report](docs/research/live-evaluation-s6.md) records 24/24 exact details, small restart overhead and USD 1.3175582 spend. The [S5 evaluation](docs/research/live-evaluation.md) rejected the earlier selective-compaction design.
+The S6 candidate passed its [registered live gates](docs/research/live-evaluation-s6-plan.md) on two synthetic pairs. Jeeves installed version `0.2.0` at user scope. The [S6 report](docs/research/live-evaluation-s6.md) records 24/24 exact details, small restart overhead and USD 1.3175582 spend. The [installed smoke check](docs/research/installed-smoke-s6.md) passed without `--plugin-dir`, recovered an exact full original and added USD 0.0753559. The [S5 evaluation](docs/research/live-evaluation.md) rejected the earlier selective-compaction design.
 
 ## How it works
 

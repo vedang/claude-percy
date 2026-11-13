@@ -1,6 +1,8 @@
 # S6 live evaluation: native compaction with exact recall
 
-S6 passed all registered gates on the two synthetic pairs. Recommend that Jeeves review and install the candidate. No installation ran. Total Claude-reported spend was USD 1.3175582, including the research probe, against the USD 10 hard cap.
+S6 passed all registered gates on the two synthetic pairs. At this checkpoint, installation awaited Jeeves review. Total Claude-reported spend was USD 1.3175582, including the research probe, against the USD 10 hard cap.
+
+A later [installed smoke check](installed-smoke-s6.md) passed after Jeeves installed version `0.2.0`. It added USD 0.0753559, bringing combined S6 spend to USD 1.3929141. The paired-evaluation record below describes the earlier, pre-install state.
 
 ## Method and candidate
 
@@ -57,7 +59,7 @@ The last column totals eight read pages per arm, including first pages from the 
 
 Both Percy native summaries contained the archive locator. Both transcripts recorded successful `SessionStart:compact` output. Recall remained available after process restart, and the small context measurements below survived restart.
 
-The cheap research probe explicitly recorded `SessionStart` with sources startup, resume and compact. The paired transcripts did not separately record a repeated resume-hook attachment. For B, an independent access-record snapshot after the tool-free measurement confirmed that the helper ran on resume. Its access time was `11:31:08.611Z`, after capture at `11:30:29.805Z`. The READY process called no tools. Do not interpret the missing duplicate attachment as a measured second injection of identical text.
+The cheap research probe explicitly recorded `SessionStart` with sources startup, resume and compact. The paired transcripts did not separately record a repeated resume-hook attachment. For B, an independent access-record snapshot after the tool-free measurement showed that the helper ran on resume. Its access time was `11:31:08.611Z`, after capture at `11:30:29.805Z`. The READY process called no tools. Do not interpret the missing duplicate attachment as a measured second injection of identical text.
 
 | Arm | Host preTokens | Host postTokens | First restarted provider input | Compaction ms |
 | --- | ---: | ---: | ---: | ---: |

@@ -38,4 +38,8 @@ The full [S6 report](research/live-evaluation-s6.md) records costs, raw evidence
 
 Four final expiry crash cases exercise temporary marker flush, incomplete marker commit, partial deletion and completion commit. They reuse the real process-kill fixture and add no production seam. Final `make format`, `make check`, `make test`, `pnpm run build` and `make plugin-test` pass. The final local suite contains 18 tests, and installed middleware passes 2/2. The property selector is empty. Two fixture type warnings and one icon warning remain.
 
-The candidate is eligible for Jeeves review and installation. The worker did not install, edit personal configuration, add dependencies, change the external ledger, push or publish. Keep the worker session open for review and leave a fresh empty jj change.
+Jeeves reviewed and installed version `0.2.0` at user scope. The authorized [installed smoke run](research/installed-smoke-s6.md) passed without `--plugin-dir`. Native summary and both compact/resume hook outputs retained the locator. Two exact pages exhausted the 10,595-byte original with a null cursor and matched its UTF-8 bytes. Startup inventories exposed only Read and Percy recall, with old tools and commands absent.
+
+Smoke spend was USD 0.0753559 across three sequential capped processes. Combined S6 spend was USD 1.3929141, with no unresolved reservation. The smoke used private archive state and throwaway configuration to isolate the installed Percy ID. Plugin-list output separately showed saved user enablement. No product code changed.
+
+The worker did not install, edit personal configuration, add dependencies, change the external ledger, push or publish. Keep the worker session open for review and leave a fresh empty jj change.

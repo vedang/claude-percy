@@ -1,6 +1,6 @@
 # Local installation for Vedang
 
-Jeeves owns installation. The S6 candidate uses native compaction with exact archive recall. The candidate passed the [registered gates](research/live-evaluation-s6-plan.md) in the two synthetic pairs recorded in the [S6 report](research/live-evaluation-s6.md). It is eligible for Jeeves review, not already installed. Do not install on the strength of offline checks alone. S5's rejected selective-compaction path is removed.
+Jeeves owns installation. The S6 candidate uses native compaction with exact archive recall. The candidate passed the [registered gates](research/live-evaluation-s6-plan.md) in the two synthetic pairs recorded in the [S6 report](research/live-evaluation-s6.md). Jeeves then installed version `0.2.0` at user scope. The [installed smoke check](research/installed-smoke-s6.md) passed without `--plugin-dir`. Do not install on the strength of offline checks alone. S5's rejected selective-compaction path is removed.
 
 No marketplace registration, plugin installation, or manual edit to `~/.claude` ran during S6. The commands below describe a local installation method, not completed installation.
 
@@ -83,4 +83,4 @@ Archive expiry runs on helper access. It removes evidence after 30 days without 
 
 ## Sources
 
-The installed CLI's plugin help defines the local flags. The official [installation guide](https://code.claude.com/docs/en/plugins/install) covers local catalogs and user scope. The [marketplace reference](https://code.claude.com/docs/en/plugins/marketplace-reference) defines relative sources. S6 tested session-only `--plugin-dir` loading, not marketplace activation.
+The installed CLI's plugin help defines the local flags. The official [installation guide](https://code.claude.com/docs/en/plugins/install) covers local catalogs and user scope. The [marketplace reference](https://code.claude.com/docs/en/plugins/marketplace-reference) defines relative sources. The paired S6 study used session-only `--plugin-dir` loading. The follow-up [installed smoke check](research/installed-smoke-s6.md) tested catalog resolution and runtime activation after Jeeves's installation.

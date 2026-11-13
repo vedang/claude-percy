@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // Render .excalidraw files to PNG previews next to them, with headless Chrome.
 //
 //   node scripts/render_excalidraw.mjs docs/architecture/diagrams/*.excalidraw

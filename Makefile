@@ -77,7 +77,7 @@ probe: ## Check the installed Claude middleware contract without a session or mo
 	@claude plugin validate docs/research/probe
 	@claude plugin test docs/research/probe
 diagrams: ## Regenerate scenes and render PNGs in isolated headless Chrome
-	@python3 scripts/architecture_diagrams.py --force
-	@node scripts/render_excalidraw.mjs docs/architecture/diagrams/*.excalidraw
+	@./scripts/architecture_diagrams.py --force
+	@./scripts/render_excalidraw.mjs docs/architecture/diagrams/*.excalidraw
 docs: ## Inline PNGs into both architecture pages
-	@python3 scripts/build_design.py
+	@./scripts/build_design.py

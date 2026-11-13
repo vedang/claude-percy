@@ -122,6 +122,22 @@ One Percy batch retains far more visible context than native automatic compactio
 
 Private data and logs stay under ignored `.cache/evaluation/`. The report contains only counts, metrics, build versions, and hashes. Hidden reasoning and unsupported payloads never enter the extracted text. No `~/.claude` file changed.
 
-## Not performed
+## Not performed through S4
 
-No Claude conversation, paid API call, live compaction, resume test, local plugin installation, configuration edit, push, remote operation, or publication occurred. The S4 comparison is structural and offline. Model-written planning, forbidden-action behavior, equal-budget task continuation, and manual native snapshots remain separate approval-bound work.
+Through S4, no Claude conversation, paid API call, live compaction, resume test, local plugin installation, configuration edit, push, remote operation, or publication occurred. The S4 comparison is structural and offline. The approved S5 work below supersedes only the live-evaluation exclusions.
+
+## S5 live evidence (2026-11-13)
+
+The [registered plan](live-evaluation-plan.md) was committed as `56d1c858` before paid work. The [live report](live-evaluation.md) records two synthetic scenario pairs, an authorized Percy A repair/rerun, and a minimal event probe. Claude Code was 2.1.323. The worker did not upgrade it. The model was `claude-sonnet-5-5` through alias `sonnet`, with effort `low`.
+
+The original Percy A plan failed twice with `stale_projection`. Commit `bd613154` repairs the rejection of empty assistant projections from thinking-only suffix rows. The regression failed before the fix. Real helper tests now cover plan/apply acceptance, exact old-evidence recall, and exclusion of hidden marker bytes. Existing changed-prefix, human-input, and unrelated-tool rejections remain. Added cases reject unobserved visible assistant text and empty user input.
+
+`make format`, `make check`, and `make test` passed after the repair, with 86 tests across six files. `pnpm run build` and `make plugin-test` passed. The installed suite passed three tests. Validation passed with 19 existing test-fixture type warnings and one icon warning. No installed-build declaration export was produced. The property selector remains empty.
+
+All five coding continuations passed their deterministic scenario assertions, including both native arms, the original Percy fallback, and the repaired Percy paths. Independent final runs compared protected bytes with the frozen originals. Each Percy history returned an exact first page of archived command/error evidence through the live recall tool. Full-original live pagination was not exercised. One original-A search returned a handled `transaction_busy` response.
+
+The command-only `/percy-apply` print run did not fire `turn.complete`. A minimal probe proved that normal print-mode model turns do fire it. Direct B `/compact` wrote a selective preparation receipt and a reduced host boundary count. However, its durable observation was `not_installed` and restarted provider context stayed large. The installed selective-history and 20-percent durable-reduction gates failed. The plugin-disabled B resume passed its coding assertions but did not prove selective persistence.
+
+Claude reported USD 1.7672726 across 23 completed processes. Every process carried `--max-budget-usd`. The private ledger preserved cumulative session totals and charged only positive increments. There were no unresolved reservations. All scenarios and inspected transcripts were synthetic. No real conversation text entered prompts or committed artifacts.
+
+The verdict is no installation. The [install guide](../install.md) documents a conditional local marketplace procedure. Its preview manifest passed validation only. No installation, catalog registration, manual `~/.claude` edit, dependency installation, tool upgrade, push, or publication occurred. Normal Claude session transcript writes occurred as approved.

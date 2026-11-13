@@ -28,6 +28,18 @@ Claude reports cumulative session cost after `--resume`. The ledger preserves ea
 
 Policy refused an explicit nested shell invocation of the cache runner before execution: `host-explicit-shell: explicit nested shells can hide generated or piped commands`. The worker stopped and asked Jeeves. Jeeves approved the normal shebang executable path. That visible invocation passed policy. No protection or credential changed.
 
-## Remaining work at repair checkpoint
+## Completed reruns and no-install verdict
 
-Report the repair commit before rerunning. Use fresh disposable history for the repaired A Percy arm, retain the failed run in the cost and defect report, and run the B pair. Keep the registered acceptance gates unchanged. No installation is authorized for this worker. Jeeves owns installation after an accepted verdict.
+The repair was committed as `bd613154` and reported to Jeeves before paid reruns. Fresh A Percy history accepted a plan. However, its command-only `/percy-apply` process ended without a `turn.complete` event or receipt. A later `/compact` used native fallback. The restarted continuation passed.
+
+At Jeeves's direction, B submitted a valid plan and then called `/compact` directly. The host recorded a selective boundary and the helper committed a receipt. A later durable observation said `not_installed`. Restarted provider input remained large. B's continuation and later plugin-disabled resume passed their coding assertions, but did not establish selective persistence. Native B also passed.
+
+A minimal synthetic event probe observed `turn.complete` after a normal print-mode model turn. A custom command-only print run produced `session.start`, `command.run`, and `session.end`, without `turn.complete`. This distinguishes the command-only lifecycle limit from all print-mode model turns. Interactive command delivery remains unproved.
+
+Each Percy history recalled one exact original page containing the earlier command/error. Independent comparison used the original synthetic tool result. A continuation cursor remained, so full live pagination is not claimed. The original A search also returned one handled `transaction_busy` error.
+
+The final [live report](research/live-evaluation.md) records every arm, context counts, token counters, spend groups, safety deviations, and the unchanged registered gates. Total reported cost was USD 1.7672726 across 23 processes, with no unresolved reservation. The verdict is no installation. The [install guide](install.md) documents a conditional local marketplace method. Only its disposable preview manifest was validated. No catalog registration or installation ran.
+
+All scenario assertion scripts passed independently after the runs. Protected files and obsolete filenames remained byte-identical. Both native and Percy histories included an extra Bash reconnaissance attempt outside the requested tool protocol. Those deviations and the failed persistence prevent a clean safety or quality claim.
+
+No broader routing or persistence repair was attempted after the focused suffix fix. The host-side cause of the replacement persistence failure remains open. The worker did not edit the Jeeves ledger, install dependencies, change installed tools, push, or publish.

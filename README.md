@@ -2,7 +2,7 @@
 
 claude-percy implements selective compaction in Claude Code, with archived tool-output trims and size nudges. Compaction replaces older history with a shorter note. Percy keeps captured originals in a local archive so the model can recall exact evidence later.
 
-The implementation passes offline tests and awaits review. It is not approved for live use or installation. No live Claude session, paid model call, configuration change, or installation ran during this work. The offline comparison measures visible context estimates and exact retrieval. Billed-token savings and better task results are not measured.
+Do not install this candidate. The [S5 live evaluation](docs/research/live-evaluation.md) failed its installation gates on Claude Code 2.1.323. Live exact recall worked, and a planning defect was repaired. Persistent selective compaction did not pass. Testing cost USD 1.7672726 against a USD 20 cap. No installation or manual configuration change occurred. No quality or cost improvement is established.
 
 ## Manual flow
 
@@ -12,7 +12,7 @@ The model calls `percy_index` to get stable source IDs, eligibility reasons, and
 
 A trim replaces result text with an archive pointer. It keeps the matching call, result IDs and error flags. Only observed, adjacent, completed text-only tool cycles qualify. Each selected row must save at least 1,000 estimated tokens after recall pointers. The linter rejects invalid edits and gives repair guidance.
 
-The user command `/percy-apply` arms one request. It says that the request applies at the end of the next turn. A separate `turn.complete` handler requests compaction without starting a model turn. New user input or unrelated tool work invalidates the plan. Without a valid plan, Percy delegates to native compaction. The installed offline runner tests this dispatch. Natural event delivery still needs separate live approval and proof.
+The user command `/percy-apply` arms one request. It says that the request applies at the end of the next turn. A separate `turn.complete` handler requests compaction without starting a model turn. New user input or unrelated tool work invalidates the plan. Without a valid plan, Percy delegates to native compaction. The installed offline runner tests this dispatch. S5 observed `turn.complete` after print-mode model turns, but not after command-only print runs. An armed request did not apply before that process exited. Interactive command routing remains unproved.
 
 At the compaction boundary, Percy keeps untouched messages through fresh engine handles. These handles identify whole messages inside that event. Percy archives every affected original before it returns a replacement. `/percy-status` distinguishes a pending plan, a prepared replacement, and a later observation of host history. A prepared replacement alone does not prove installation. A later matching history prefix records `installed` or `not_installed`. A mismatch records `uncertain` and disables selective work. Exact recall and native compaction remain available.
 
@@ -66,4 +66,4 @@ For a synthetic run without transcript access, run `node --experimental-strip-ty
 
 ## Design and evidence
 
-Read [S1 decisions and limitations](docs/implementation-s1.md), the [S2 implementation and checkpoints](docs/implementation-s2.md), [S3 decisions and evidence](docs/implementation-s3.md), [S4 comparison](docs/implementation-s4.md), and the [verification record](docs/research/verification.md). The original [study](docs/research/study.md), [extension-point inventory](docs/research/claude-code-extension-points.md), and [architecture guide](docs/architecture/README.md) explain the design. The architecture proposal predates S1. Its S1 correction records the installed host constraints.
+Read [S1 decisions and limitations](docs/implementation-s1.md), the [S2 implementation and checkpoints](docs/implementation-s2.md), [S3 decisions and evidence](docs/implementation-s3.md), [S4 comparison](docs/implementation-s4.md), [S5 live evidence and repair](docs/implementation-s5.md), and the [verification record](docs/research/verification.md). The [local installation guide](docs/install.md) is conditional on passing the live gates. It is not approval to install the current candidate. The original [study](docs/research/study.md), [extension-point inventory](docs/research/claude-code-extension-points.md), and [architecture guide](docs/architecture/README.md) explain the design. The architecture proposal predates S1. Its S1 correction records the installed host constraints.

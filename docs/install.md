@@ -2,7 +2,7 @@
 
 Jeeves owns installation. The S6 candidate uses native compaction with exact archive recall. The candidate passed the [registered gates](research/live-evaluation-s6-plan.md) in the two synthetic pairs recorded in the [S6 report](research/live-evaluation-s6.md). Jeeves then installed version `0.2.0` at user scope. The [installed smoke check](research/installed-smoke-s6.md) passed without `--plugin-dir`. Do not install on the strength of offline checks alone. S5's rejected selective-compaction path is removed.
 
-No marketplace registration, plugin installation, or manual edit to `~/.claude` ran during S6. The commands below describe a local installation method, not completed installation.
+The November 18 audit found that cleanup removed the registered repository `.cache` catalog. The installed cache alone did not rescue command hooks. Use `~/.local/share/claude-percy/marketplace` for the catalog. Keep it outside cache-named directories and rebuildable paths under `~/src`.
 
 ## Prerequisites and review
 
@@ -14,10 +14,9 @@ The plugin ID is `percy`, version `0.2.0`. The local catalog name below is `perc
 
 ## Build and make a local catalog
 
-From the repository, run:
+From your checkout of this repository, run:
 
 ```sh
-cd /Users/vedang/src/vedang/claude-percy/claude-percy.root
 claude --version
 node --version
 make format
@@ -29,35 +28,50 @@ make plugin-test
 
 If any gate fails, stop. The installed validator reports fixture type warnings and a catalog icon warning. A successful validator alone does not prove live persistence.
 
-If `.cache/local-marketplace` exists, stop and inspect it before creating a replacement. Use a new catalog directory for the accepted build:
+If `~/.local/share/claude-percy/marketplace` exists, stop and inspect it before creating a replacement. Do not overwrite an active catalog. These commands work in fish and POSIX shells:
 
 ```sh
-mkdir .cache/local-marketplace
-mkdir -p .cache/local-marketplace/.claude-plugin .cache/local-marketplace/plugins
-cp -R plugin .cache/local-marketplace/plugins/percy
+mkdir -p "$HOME/.local/share/claude-percy"
+mkdir "$HOME/.local/share/claude-percy/marketplace"
+mkdir -p "$HOME/.local/share/claude-percy/marketplace/.claude-plugin" "$HOME/.local/share/claude-percy/marketplace/plugins"
+cp -R plugin "$HOME/.local/share/claude-percy/marketplace/plugins/percy"
 printf '%s\n' '{
   "name": "percy-local",
   "owner": { "name": "Vedang Manerikar" },
   "plugins": [{ "name": "percy", "source": "./plugins/percy" }]
-}' > .cache/local-marketplace/.claude-plugin/marketplace.json
-claude plugin validate .cache/local-marketplace
+}' > "$HOME/.local/share/claude-percy/marketplace/.claude-plugin/marketplace.json"
+claude plugin validate "$HOME/.local/share/claude-percy/marketplace"
 ```
 
 The copied plugin must include `.claude-plugin/plugin.json`, `hooks/hooks.json`, `hooks/register.ts`, executable `hooks/archive.mjs`, and `helper/native-cli.js` with its archive modules. The build creates ignored `plugin/helper/`. A source-only catalog without the helper is incomplete. Preserve the executable bit on the command-hook entry.
 
 ## Register and install only after accepted gates
 
-These commands change Vedang's user-level installation. Only Jeeves runs them after accepting the S6 verdict:
+These commands change the user-level installation. Only the owner or an explicitly authorized worker runs them after accepting the gates. Before a repair, back up the plugin registry files and `~/.claude/settings.json` to a private directory. Keep all existing archives and state.
+
+For a first installation:
 
 ```sh
-claude plugin marketplace add /Users/vedang/src/vedang/claude-percy/claude-percy.root/.cache/local-marketplace --scope user
+claude plugin marketplace add "$HOME/.local/share/claude-percy/marketplace" --scope user
 claude plugin install percy@percy-local --scope user
 claude plugin list --json
 ```
 
+If `percy-local` still points to the deleted repository catalog, replace that registration after the backup. `--keep-data` preserves plugin data during uninstall. The separate Percy archive must remain untouched:
+
+```sh
+claude plugin uninstall percy@percy-local --scope user --keep-data
+claude plugin marketplace remove percy-local --scope user
+claude plugin marketplace add "$HOME/.local/share/claude-percy/marketplace" --scope user
+claude plugin install percy@percy-local --scope user
+claude plugin list --json
+```
+
+Restart every Claude Code process that loaded the old catalog, including long-running Jeeves sessions. Sessions started before installation also need a restart. Resume the same session ID in a fresh process to retain its archive scope. A new conversation does not inherit another session's archive.
+
 Restart Claude Code without `--plugin-dir`, which can mask an installation failure. In `/plugin`, check that `percy@percy-local` is enabled at user scope. The only Percy model tool is `percy_recall`. The old index/plan tools and `/percy-apply` and `/percy-status` commands must be absent.
 
-Use a harmless synthetic session to read a throwaway log, then run native `/compact`. Check that the command hook archives evidence and that the compacted context includes a short `Percy archive` locator. Restart with that session, search with `percy_recall`, then read the returned ID. Follow cursors to null and compare the original bytes. Disable the plugin and check that the native summary still resumes normally. A small boundary count alone does not prove restart behavior.
+Use a harmless synthetic session to read a throwaway log, then run native `/compact`. Check that the command hook archives evidence and that the compacted context includes a short `Percy archive` locator. Restart with that session, search with `percy_recall`, then read the returned ID. Follow cursors to null and compare the original bytes. Also exercise automatic compaction in a bounded synthetic session. Make sure that its archive, summary locator, and compact note all appear. Report an unobserved automatic boundary as untested, not passed. Disable the plugin and check that the native summary still resumes normally. A small boundary count alone does not prove restart behavior.
 
 No custom settings are needed. State uses `$XDG_STATE_HOME/claude-percy/native-v1` or `~/.local/state/claude-percy/native-v1`. Do not copy the evaluation's repo-local XDG override into the normal shell. The old selective archive layout is not imported or removed.
 

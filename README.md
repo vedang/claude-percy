@@ -4,6 +4,8 @@ Percy keeps exact visible evidence available after Claude Code's native compacti
 
 The S6 candidate passed its [registered live gates](docs/research/live-evaluation-s6-plan.md) on two synthetic pairs. Jeeves installed version `0.2.0` at user scope. The [S6 report](docs/research/live-evaluation-s6.md) records 24/24 exact details, small restart overhead and USD 1.3175582 spend. The [installed smoke check](docs/research/installed-smoke-s6.md) passed without `--plugin-dir`, recovered an exact full original and added USD 0.0753559. The [S5 evaluation](docs/research/live-evaluation.md) rejected the earlier selective-compaction design.
 
+The November 19 [installation repair](docs/research/installation-repair-2026-11-18.md) moves the local marketplace out of repository caches. Its installed smoke passed manual compaction, automatic compaction with a lowered test threshold, compact/resume notes, and exact recall for USD 0.1560722. Restart old Claude Code processes before testing.
+
 ## How it works
 
 Before native compaction, a `PreCompact` command hook reads the supplied transcript path. It archives supported visible text, tool arguments and text tool results. Each original has a content-hashed ID and row/tool provenance. The hook asks the native summarizer to keep a short archive locator.
@@ -36,6 +38,6 @@ make plugin-test
 
 `make test` runs real helper processes, durable filesystem and crash tests, scanner checks and release tests. The property selector is empty. `make plugin-test` checks the installed mod's recall transport without model calls. These offline checks do not establish live persistence or better task quality.
 
-The [native integration research](docs/research/native-compaction-integration.md) explains the documented hooks and cheap probe. The [architecture design](docs/architecture/design.html) describes the S6 boundaries. The [installation guide](docs/install.md) remains conditional on the live verdict.
+The [native integration research](docs/research/native-compaction-integration.md) explains the documented hooks and cheap probe. The [architecture design](docs/architecture/design.html) describes the S6 boundaries. The [installation guide](docs/install.md) documents the durable catalog and required process restarts.
 
 S1–S5 records remain historical evidence. The S4 [offline comparison](docs/research/offline-comparison.md) measured the removed selective path, not S6. Its evaluator and plan/apply tests were removed with that path. The standalone native transcript scanner remains a research tool. Never load `docs/research/probe` into a real conversation: that old capability probe removes content without an archive.

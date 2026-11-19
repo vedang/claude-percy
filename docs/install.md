@@ -2,7 +2,9 @@
 
 Jeeves owns installation. The S6 candidate uses native compaction with exact archive recall. The candidate passed the [registered gates](research/live-evaluation-s6-plan.md) in the two synthetic pairs recorded in the [S6 report](research/live-evaluation-s6.md). Jeeves then installed version `0.2.0` at user scope. The [installed smoke check](research/installed-smoke-s6.md) passed without `--plugin-dir`. Do not install on the strength of offline checks alone. S5's rejected selective-compaction path is removed.
 
-The November 18 audit found that cleanup removed the registered repository `.cache` catalog. The installed cache alone did not rescue command hooks. Use `~/.local/share/claude-percy/marketplace` for the catalog. Keep it outside cache-named directories and rebuildable paths under `~/src`.
+The November 18 audit found that the registered repository `.cache` catalog was missing. The installed cache alone did not rescue command hooks. Use `~/.local/share/claude-percy/marketplace` for the catalog. Keep it outside cache-named directories and rebuildable paths under `~/src`.
+
+Vedang repaired the registration on November 19. The [repair smoke](research/installation-repair-2026-11-18.md) passed manual compaction, automatic compaction with a lowered test threshold, compact/resume notes, and exact recall. Restart old Claude Code processes before testing. Normal-threshold automatic behavior remains untested.
 
 ## Prerequisites and review
 

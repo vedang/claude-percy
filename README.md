@@ -6,6 +6,8 @@ The S6 candidate passed its [registered live gates](docs/research/live-evaluatio
 
 The November 19 [installation repair](docs/research/installation-repair-2026-11-18.md) moves the local marketplace out of repository caches. Its installed smoke passed manual compaction, automatic compaction with a lowered test threshold, compact/resume notes, and exact recall for USD 0.1560722. Restart old Claude Code processes before testing.
 
+[pi-percy](https://github.com/ghoseb/pi-percy) by Baishampayan Ghose (@ghoseb) inspired this plugin.
+
 ## How it works
 
 Before native compaction, a `PreCompact` command hook reads the supplied transcript path. It archives supported visible text, tool arguments and text tool results. Each original has a content-hashed ID and row/tool provenance. The hook asks the native summarizer to keep a short archive locator.

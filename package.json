@@ -5,6 +5,7 @@
   "type": "module",
   "packageManager": "pnpm@12.4.1",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.lib.json && node scripts/stage-library.mjs && node scripts/stage-plugin.mjs",
     "dev": "tsc --watch --noEmit",

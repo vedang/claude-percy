@@ -1,10 +1,6 @@
-# Local installation for Vedang
+# Local installation
 
-Jeeves owns installation. The S6 candidate uses native compaction with exact archive recall. The candidate passed the [registered gates](research/live-evaluation-s6-plan.md) in the two synthetic pairs recorded in the [S6 report](research/live-evaluation-s6.md). Jeeves then installed version `0.2.0` at user scope. The [installed smoke check](research/installed-smoke-s6.md) passed without `--plugin-dir`. Do not install on the strength of offline checks alone. S5's rejected selective-compaction path is removed.
-
-The November 18 audit found that the registered repository `.cache` catalog was missing. The installed cache alone did not rescue command hooks. Use `~/.local/share/claude-percy/marketplace` for the catalog. Keep it outside cache-named directories and rebuildable paths under `~/src`.
-
-Vedang repaired the registration on November 19. The [repair smoke](research/installation-repair-2026-11-18.md) passed manual compaction, automatic compaction with a lowered test threshold, compact/resume notes, and exact recall. Restart old Claude Code processes before testing. Normal-threshold automatic behavior remains untested.
+Keep the plugin catalog under `~/.local/share/claude-percy/marketplace`, outside caches and rebuildable checkout directories. If the registered catalog disappears, the installed plugin cache alone cannot supply the command hooks.
 
 ## Prerequisites and review
 
@@ -69,7 +65,7 @@ claude plugin install percy@percy-local --scope user
 claude plugin list --json
 ```
 
-Restart every Claude Code process that loaded the old catalog, including long-running Jeeves sessions. Sessions started before installation also need a restart. Resume the same session ID in a fresh process to retain its archive scope. A new conversation does not inherit another session's archive.
+Restart every Claude Code process that loaded the old catalog. Sessions started before installation also need a restart. Resume the same session ID in a fresh process to retain its archive scope. A new conversation does not inherit another session's archive.
 
 Restart Claude Code without `--plugin-dir`, which can mask an installation failure. In `/plugin`, check that `percy@percy-local` is enabled at user scope. The only Percy model tool is `percy_recall`. The old index/plan tools and `/percy-apply` and `/percy-status` commands must be absent.
 
@@ -99,4 +95,4 @@ Archive expiry runs on helper access. It removes evidence after 30 days without 
 
 ## Sources
 
-The installed CLI's plugin help defines the local flags. The official [installation guide](https://code.claude.com/docs/en/plugins/install) covers local catalogs and user scope. The [marketplace reference](https://code.claude.com/docs/en/plugins/marketplace-reference) defines relative sources. The paired S6 study used session-only `--plugin-dir` loading. The follow-up [installed smoke check](research/installed-smoke-s6.md) tested catalog resolution and runtime activation after Jeeves's installation.
+The installed CLI's plugin help defines the local flags. The official [installation guide](https://code.claude.com/docs/en/plugins/install) covers local catalogs and user scope. The [marketplace reference](https://code.claude.com/docs/en/plugins/marketplace-reference) defines relative sources.

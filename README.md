@@ -2,9 +2,7 @@
 
 Percy keeps exact visible evidence available after Claude Code's native compaction. Claude Code still writes and resumes its own summary. Percy does not replace the conversation message list.
 
-The S6 candidate passed its [registered live gates](docs/research/live-evaluation-s6-plan.md) on two synthetic pairs. Jeeves installed version `0.2.0` at user scope. The [S6 report](docs/research/live-evaluation-s6.md) records 24/24 exact details, small restart overhead and USD 1.3175582 spend. The [installed smoke check](docs/research/installed-smoke-s6.md) passed without `--plugin-dir`, recovered an exact full original and added USD 0.0753559. The [S5 evaluation](docs/research/live-evaluation.md) rejected the earlier selective-compaction design.
-
-The November 19 [installation repair](docs/research/installation-repair-2026-11-18.md) moves the local marketplace out of repository caches. Its installed smoke passed manual compaction, automatic compaction with a lowered test threshold, compact/resume notes, and exact recall for USD 0.1560722. Restart old Claude Code processes before testing.
+Percy recovered 24 of 24 exact details across two synthetic scenarios in the [native compaction evaluation](docs/research/live-evaluation-s6-plan.md). This does not establish better coding performance in general.
 
 [pi-percy](https://github.com/ghoseb/pi-percy) by Baishampayan Ghose (@ghoseb) inspired this plugin.
 
@@ -40,6 +38,6 @@ make plugin-test
 
 `make test` runs real helper processes, durable filesystem and crash tests, scanner checks and release tests. The property selector is empty. `make plugin-test` checks the installed mod's recall transport without model calls. These offline checks do not establish live persistence or better task quality.
 
-The [native integration research](docs/research/native-compaction-integration.md) explains the documented hooks and cheap probe. The [architecture design](docs/architecture/design.html) describes the S6 boundaries. The [installation guide](docs/install.md) documents the durable catalog and required process restarts.
+The [native integration research](docs/research/native-compaction-integration.md) explains the documented hooks and cheap probe. The [architecture design](docs/architecture/README.md) describes the S6 boundaries. The [installation guide](docs/install.md) documents the durable catalog and required process restarts.
 
-S1–S5 records remain historical evidence. The S4 [offline comparison](docs/research/offline-comparison.md) measured the removed selective path, not S6. Its evaluator and plan/apply tests were removed with that path. The standalone native transcript scanner remains a research tool. Never load `docs/research/probe` into a real conversation: that old capability probe removes content without an archive.
+The standalone native transcript scanner is a research tool. Never load `docs/research/probe` into a real conversation: that old capability probe removes content without an archive.

@@ -6,7 +6,7 @@ The S6 design augments native Claude Code compaction with a private evidence arc
 
 Open `design.html` or `architecture.html`. Both contain the S6 module contracts, data rules, failure cases and evaluation gates. Each embeds six PNGs and local JavaScript for image enlargement. They work without network access after generation.
 
-Generated HTML pages are ignored because each can exceed 1 MB. Source HTML, editable Excalidraw scenes, PNGs and generators are tracked. Jeeves can regenerate and copy the built pages for review.
+Generated HTML pages are ignored because each can exceed 1 MB. Source HTML, editable Excalidraw scenes, PNGs and generators are tracked. Run `make docs` to generate the pages from a fresh checkout.
 
 ## Regenerate
 

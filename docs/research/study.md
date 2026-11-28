@@ -16,7 +16,7 @@ The post reports several weeks of use and a roughly $25 long session with four c
 
 ## pi-percy source and review scope
 
-The read-only checkout is `/Users/vedang/src/ghoseb/pi-percy/pi-percy.root`. Its working change is empty at `e5516af9`. The code parent is `52c8a660558688f78fb9efdf42895c0c7315b4c2`. `CHANGELOG.md` labels the latest release 1.1.2, dated 2026-11-09.
+The review used [pi-percy at revision `52c8a660`](https://github.com/ghoseb/pi-percy/tree/52c8a660558688f78fb9efdf42895c0c7315b4c2). `CHANGELOG.md` labels the latest release at that revision 1.1.2, dated 2026-11-09.
 
 The review covered the README, changelog, extension entry point, tool handlers, view projection, validation, recall, nudge and idle scheduling. It also inspected the test inventory, faux-provider test driver, and representative compaction tests. It did not run the reference project's dependencies, tests, or model sessions. Source links below are paths relative to that checkout.
 

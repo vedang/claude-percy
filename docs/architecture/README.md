@@ -31,4 +31,4 @@ The Makefile targets are `make diagrams` and `make docs`. Without `--force`, the
 | `05-recovery` | Capture failure, disabled resume, locks and expiry |
 | `06-evaluation` | Registered paired gates and USD 10 budget |
 
-Each prefix has an `.excalidraw` source and rendered `.png`. The kit and initial renderer came from the earlier reference recorded in the original design task. The S6 generator now describes the implemented native-compaction path.
+Each prefix has an `.excalidraw` source and rendered `.png`. The S6 generator now describes the implemented native-compaction path.

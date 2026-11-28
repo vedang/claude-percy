@@ -10,4 +10,4 @@ Next.js, React, Docker, Fly, database migrations, dbmate, and the example doubli
 
 `pnpm-lock.yaml` was created by Jeeves with `pnpm --store-dir "$PWD/.cache/pnpm/store" install` after the manifest changed. The Next-based template lockfile was not copied.
 
-The Excalidraw kit, renderer, and initial HTML builder come from an earlier architecture reference. The kit retains its style. The renderer uses a fresh headless Chrome profile, not the user's browser session. The builder is adapted to two local pages and has no client links, telemetry, or remote scripts.
+The Excalidraw kit, renderer, and initial HTML builder come from an earlier architecture project. The renderer uses a fresh headless Chrome profile, not the user's browser session. The builder is adapted to two local pages and has no client links, telemetry, or remote scripts.

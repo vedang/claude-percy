@@ -143,7 +143,7 @@ class Scene:
 
     def zone(self, id, x, y, w, h, label, boundary=True, label_at="top", size=18,
              label_dx=20):
-        """A dashed container: a client boundary, or a group."""
+        """Draw a dashed container for a boundary or group."""
         colors = BOUNDARY if boundary else GROUP
         self.rect(id, x, y, w, h, dashed=True, colors=colors)
         color = BOUNDARY[0] if boundary else MUTED

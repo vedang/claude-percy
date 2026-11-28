@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inline PNGs in both architecture pages; adapted from an earlier builder."""
+"""Inline PNGs in both architecture pages."""
 
 import base64
 import re

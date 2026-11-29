@@ -1,4 +1,4 @@
-import { executeNative, type Request } from "./archive/native.ts";
+import { executeNative, REPLY_BYTES, type Request } from "./archive/native.ts";
 
 let hook = false;
 try {
@@ -29,7 +29,8 @@ try {
       );
   } else {
     const output = JSON.stringify(result);
-    if (Buffer.byteLength(output) > 12000) throw new Error("output_too_large");
+    if (Buffer.byteLength(output) > REPLY_BYTES)
+      throw new Error("output_too_large");
     process.stdout.write(`${output}\n`);
   }
 } catch (error) {

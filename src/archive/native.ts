@@ -33,7 +33,13 @@ export interface Request {
   id?: string;
   query?: string;
   cursor?: number;
+  first_page?: boolean;
+  max_bytes?: number;
+  max_lines?: number;
 }
+export const REPLY_BYTES = 12000;
+const PAGE_BYTES = 8000;
+const PAGE_LINES = 150;
 const digest = (value: unknown): string =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
@@ -188,6 +194,8 @@ function snapshot(
 function page(
   text: string,
   cursor = 0,
+  maxBytes = PAGE_BYTES,
+  maxLines = PAGE_LINES,
 ): { text: string; cursor: number | null } {
   if (!Number.isSafeInteger(cursor) || cursor < 0 || cursor > text.length)
     throw new Error("invalid_cursor");
@@ -197,7 +205,7 @@ function page(
   while (end < text.length) {
     const char = String.fromCodePoint(text.codePointAt(end) ?? 0);
     const size = Buffer.byteLength(JSON.stringify(char)) - 2;
-    if (bytes + size > 8000 || (char === "\n" && lines >= 150)) break;
+    if (bytes + size > maxBytes || (char === "\n" && lines >= maxLines)) break;
     bytes += size;
     if (char === "\n") lines++;
     end += char.length;
@@ -206,6 +214,27 @@ function page(
     text: text.slice(cursor, end),
     cursor: end < text.length ? end : null,
   };
+}
+
+function pageLimit(value: number | undefined, cap: number): number {
+  if (value === undefined) return cap;
+  if (!Number.isSafeInteger(value) || value < 1)
+    throw new Error("invalid_page_limit");
+  return Math.min(value, cap);
+}
+
+// Lowercase search can expand a character (e.g. İ). Translate the folded
+// UTF-16 offset back to the start of the corresponding original code point.
+function matchOffset(text: string, query: string): number {
+  const target = text.toLowerCase().indexOf(query.toLowerCase());
+  let folded = 0;
+  let offset = 0;
+  for (const char of text) {
+    folded += char.toLowerCase().length;
+    if (folded > target) break;
+    offset += char.length;
+  }
+  return offset;
 }
 
 function locator(store: NativeStore, index: Index): string {
@@ -274,12 +303,38 @@ export function executeNative(request: Request): object {
           !request.query ||
           o.text.toLowerCase().includes(request.query.toLowerCase()),
       );
-    return {
+    const result = {
       ok: true,
       matches: matches
         .slice(cursor, cursor + 8)
         .map(({ text, ...p }) => ({ ...p, preview: text.slice(0, 120) })),
       cursor: cursor + 8 < matches.length ? cursor + 8 : null,
+    };
+    if (!request.query || request.first_page !== true) return result;
+    const bytes = pageLimit(request.max_bytes, PAGE_BYTES);
+    const lines = pageLimit(request.max_lines, PAGE_LINES);
+    const top = matches[cursor];
+    if (!top) return { ...result, first_page: null };
+    const { text, ...provenance } = top;
+    const start = matchOffset(text, request.query);
+    // Reserve room for the longest possible continuation and the CLI newline.
+    const envelope = {
+      ...result,
+      first_page: {
+        ...provenance,
+        text: "",
+        cursor: Math.max(1000, text.length),
+      },
+    };
+    const remaining =
+      REPLY_BYTES - 1 - Buffer.byteLength(JSON.stringify(envelope));
+    if (remaining < 0) throw new Error("output_too_large");
+    return {
+      ...result,
+      first_page: {
+        ...provenance,
+        ...page(text, start, Math.min(bytes, remaining), lines),
+      },
     };
   });
 }

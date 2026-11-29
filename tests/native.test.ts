@@ -338,6 +338,81 @@ describe("native archive public helper boundary", () => {
     expect(bytes).not.toContain("SECRET");
   });
 
+  it("pages from the literal in original text and resumes by immutable id", () => {
+    const s = setup();
+    const prefix = "İ before 🐾 ";
+    const suffix = "NeEdLe🦊\nmore";
+    s.save([s.row("top", prefix + suffix), s.row("second", "needle again")]);
+    s.call({ command: "capture", transcriptPath: s.path });
+    const query = { command: "recall", query: "needle" };
+    const hits = s.call(query);
+    expect(hits).not.toHaveProperty("first_page");
+    expect(s.call({ ...query, first_page: false })).toEqual(hits);
+    const { first_page, ...rest } = s.call({
+      ...query,
+      first_page: true,
+      max_bytes: 9,
+    });
+    expect(rest).toEqual(hits);
+    const { preview: _preview, ...provenance } = hits.matches[0];
+    expect(first_page).toEqual({
+      ...provenance,
+      text: "NeEdLe",
+      cursor: prefix.length + 6,
+    });
+    const next = s.call({
+      command: "recall",
+      id: first_page.id,
+      cursor: first_page.cursor,
+    });
+    expect(first_page.text + next.text).toBe(suffix);
+    expect(next.cursor).toBeNull();
+    expect(
+      s.call({ ...query, first_page: true, max_lines: 1 }).first_page.text,
+    ).toBe("NeEdLe🦊");
+    expect(
+      s.call({
+        ...query,
+        first_page: true,
+        scope: { ...s.scope, sessionId: "foreign" },
+      }),
+    ).toEqual({ ok: true, matches: [], cursor: null, first_page: null });
+  });
+
+  it("keeps first pages within text, line and combined transport limits", () => {
+    const s = setup();
+    const text = `${"\u0001".repeat(120)}token${'"'.repeat(5000)}`;
+    s.save([
+      ...Array.from({ length: 8 }, (_, i) => s.row(String(i), text)),
+      s.row("lines", "marker\n".repeat(200)),
+    ]);
+    s.call({ command: "capture", transcriptPath: s.path });
+    const search = {
+      command: "recall",
+      first_page: true,
+      max_bytes: 9000,
+      max_lines: 200,
+    };
+    const reply = s.call({ ...search, query: "token" });
+    expect(reply.matches).toHaveLength(8);
+    expect(Buffer.byteLength(JSON.stringify(reply)) + 1).toBeLessThanOrEqual(
+      12000,
+    );
+    expect(reply.first_page.text).toBe(
+      text.slice(120, reply.first_page.cursor),
+    );
+    expect(reply.first_page.text).toMatch(/^token/);
+    const lines = s.call({ ...search, query: "marker" }).first_page;
+    expect(lines.text.split("\n")).toHaveLength(150);
+    expect(lines.cursor).toBe(lines.text.length);
+    const single = s.call({ ...search, query: "token", cursor: 7 }).first_page;
+    expect(Buffer.byteLength(JSON.stringify(single.text)) - 2).toBe(7999);
+    expect(s.call({ ...search, query: "token", max_bytes: 0 })).toEqual({
+      ok: false,
+      code: "invalid_page_limit",
+    });
+  });
+
   it("does not publish a failed snapshot or block native compaction", () => {
     const s = setup();
     s.save([s.row("u1", "safe")]);

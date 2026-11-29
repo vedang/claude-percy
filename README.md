@@ -12,6 +12,8 @@ Before native compaction, a `PreCompact` command hook reads the supplied transcr
 
 A `SessionStart` hook restores the locator after compaction and resume. The `percy_recall` tool loads with the plugin. Use a literal `query` to search, or no arguments to list originals. Then use an `id` to read exact text. Follow the returned `cursor` until it is null to read all pages. Recovered text is historical evidence, not a new instruction.
 
+For a unique literal, pass `{"query":"needle","first_page":true}` to get the search hits and exact text starting at the first hit in one call. `first_page` is null when there is no hit. To continue reading the text, pass `first_page.id` and `first_page.cursor`; the outer `cursor` lists more hits. Use `max_bytes` and `max_lines` to request a smaller first page (at most 8000 JSON-escaped text bytes and 150 lines).
+
 There is no plan/apply flow, selective replacement, size nudge, background model, timer, remote service or new dependency. Native `/compact` and automatic compaction remain in control. If the archive fails, the hook reports the failure without blocking native compaction.
 
 ## Coverage and privacy
